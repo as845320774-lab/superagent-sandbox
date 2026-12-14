@@ -3,6 +3,22 @@
 把「新圈/私圈」两个微信群的推广日报（xlsx）从微信文件缓存采集出来，落盘后交给
 Codex 更新市场数据，再把中文简报转发到飞书主群。
 
+## 本次改动：消耗台账确定性同步到运行时（修复「消耗停在旧日期」）
+
+每日经营看板/飞书简报的运行时部署（`~/Library/Application Support/XinquanDailyReport/project`）
+读的是它自己的 `data/staging/ad-spend-history.csv`，而 Codex 只更新
+`projectDir`（`~/Documents/新圈数据分析`）里的那一份。此前靠 Codex 每日跑的
+「日报刷新」步骤把台账复制过去；一旦 Codex 因某渠道停投等原因「暂停」刷新，
+运行时台账就停在旧日期，看板上的「消耗」随之冻结。
+
+本次改为确定性同步：`collect.js` 在 Codex 跑完后（无论成功、暂停还是失败）都会执行
+`syncLedgerToRuntime()`，把 `projectDir` 的台账按内容（sha256）对比、有变化就复制到
+运行时部署。同步与 Codex 的刷新步骤解耦，运行时台账不再依赖 Codex 是否跑完刷新。
+
+- 目标路径由 `config.runtimeProjectDir` 指定，默认
+  `~/Library/Application Support/XinquanDailyReport/project`，可在 `config.json` 覆盖；
+- 幂等：内容不变则跳过；源台账不存在则跳过并记日志，不报错。
+
 ## 本次改动：渠道动态化（缺失按 0 处理，不再为渠道变动发版）
 
 渠道（如鸿蒙）会经常停投或新增。此前 `buildPrompt` 的 Codex 提示词把渠道清单写死

@@ -34,6 +34,10 @@ const DEFAULTS = {
   destination: path.join(HOME, 'Desktop', '新圈数据分析', '推广数据'),
   historyDirName: '历史',
   projectDir: path.join(HOME, 'Documents', '新圈数据分析'),
+  // 每日经营看板/飞书简报的运行时部署，读取它自己的 ad-spend-history.csv。
+  // Codex 只会更新 projectDir 里的台账，这里把台账确定性同步过去，
+  // 避免 Codex 的「日报刷新」步骤一旦没跑，运行时台账就停在旧日期。
+  runtimeProjectDir: path.join(HOME, 'Library', 'Application Support', 'XinquanDailyReport', 'project'),
   codexBin: '/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex',
   codexEnabled: true,
   codexReasoningEffort: 'medium',
@@ -236,6 +240,36 @@ function copyToProjectInbox(files, todayStr) {
   }
   log(`project inbox: ${dir}`);
   return dir;
+}
+
+/**
+ * 把 projectDir 的消耗台账（ad-spend-history.csv）确定性同步到运行时部署。
+ * 运行时（XinquanDailyReport 每日看板 + 飞书/Telegram 简报）读它自己的
+ * data/staging/ad-spend-history.csv；Codex 只更新 projectDir 里的那一份。
+ * 这一步与 Codex 的「日报刷新」是否成功解耦：无论 Codex 是否跑完刷新步骤，
+ * 只要台账文件在、内容有变化，就同步过去，避免运行时台账停在旧日期。
+ */
+function syncLedgerToRuntime() {
+  const runtimeDir = config.runtimeProjectDir;
+  if (!runtimeDir) return;
+  const src = path.join(config.projectDir, 'data', 'staging', 'ad-spend-history.csv');
+  const dst = path.join(runtimeDir, 'data', 'staging', 'ad-spend-history.csv');
+  if (!fs.existsSync(src)) {
+    log(`ledger not found at ${src}; skip runtime sync`);
+    return;
+  }
+  try {
+    if (fs.existsSync(dst)) {
+      try { if (sha256(src) === sha256(dst)) return; } catch (_) { /* replace */ }
+    }
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.copyFileSync(src, dst);
+    const st = fs.statSync(src);
+    fs.utimesSync(dst, st.atime, st.mtime);
+    log(`synced ledger to runtime: ${dst}`);
+  } catch (e) {
+    log('runtime ledger sync failed: ' + (e.code || '') + ' ' + e.message);
+  }
 }
 
 /**
@@ -510,6 +544,9 @@ async function main() {
   }
 
   const codex = await runCodex(todayStr, config.destination, presentNames, projectInbox, missing);
+  // 无论 Codex 是否成功/暂停，都把最新的消耗台账同步到运行时部署，
+  // 保证每日看板与简报读取的消耗数据不会因为刷新步骤没跑而停在旧日期。
+  syncLedgerToRuntime();
   summary.codex = codex;
   summary.finishedAt = new Date().toISOString();
   writeJsonAtomic(LAST_RUN_PATH, summary);
