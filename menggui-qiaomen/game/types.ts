@@ -34,6 +34,8 @@ export interface Building {
 
 export interface Player {
   room: string | null
+  // 上床时房门自动上锁；只有 locked 的玩家才能建造/升级/拆除/修复。
+  locked: boolean
   alive: boolean
   gold: number
   power: number

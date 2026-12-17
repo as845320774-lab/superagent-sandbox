@@ -162,15 +162,19 @@ test('完整路径：胜局入账后买蓝图，下一局自然发育产电放�
   const { profile } = applyCommand(win.profile, { type: 'shop', id: 'order1', sku: 'smoney' })
   assert.equal(profile.ghostCoin, win.reward - 10)
   const s = new Session('new', 6, gameConfig, profile.inventory)
-  s.advance(0)
-  s.advance(1000)
+  s.readyUp()
+  for (let t = 0; t <= 4000; t += 1000) s.advance(t)
+  s.advance(5000)
+  s.move(0, 1, 500)
+  s.move(-1, 0, 500)
+  s.move(0, -1, 500)
   assert.equal(s.enter('B2'), '')
   const order = (cmd: Command) => {
     s.open(cmd.slot, cmd.kind)
     assert.equal(s.order(cmd), '')
   }
   for (let t = 2; t <= 197; t++) {
-    s.advance(t * 1000)
+    s.advance(4000 + t * 1000)
     if ([26, 59, 84, 138, 163].includes(t)) order({ slot: 0, action: 'upgrade' })
     if ([34, 88, 97, 113].includes(t)) order({ slot: -1, action: 'upgrade' })
     if ([47, 55, 63, 71, 79, 87, 151].includes(t)) order({ slot: -1, action: 'repair' })

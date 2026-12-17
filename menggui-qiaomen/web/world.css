@@ -1,0 +1,451 @@
+/* 准备阶段、宿舍楼大地图、摇杆与相机拖动 */
+.prepare {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 4% 5%;
+  text-align: center;
+  overflow: auto;
+  background: radial-gradient(ellipse at 50% 25%, #185463, #0b182d 93%);
+}
+.prepare h2 {
+  font-size: clamp(1.4rem, 5cqw, 2.2rem);
+  letter-spacing: 0.14em;
+  color: #eafcff;
+  text-shadow: 0 2px 0 #071826;
+}
+.prepare p {
+  margin: 0;
+  font-size: 0.86rem;
+  color: #b9d9e5;
+}
+.readyGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  width: min(100%, 460px);
+  margin: 4px 0;
+}
+.readyCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid #3c657c;
+  background: linear-gradient(#0e1c33, #1c3a4b);
+  position: relative;
+}
+.readyFace {
+  width: clamp(44px, 14cqw, 64px);
+  height: clamp(44px, 14cqw, 64px);
+}
+.readyCard b {
+  font-size: 0.82rem;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.readyCard small {
+  font-size: 0.7rem;
+  color: #9fb9c7;
+}
+.readyCard.is-ready {
+  border-color: #43edc5;
+  box-shadow:
+    0 0 0 1px #43edc5,
+    0 0 14px #2ee0c055;
+}
+.readyCard.is-ready small {
+  color: #5ff5cf;
+}
+.prepare .readyCount {
+  color: #ffda74;
+  font-weight: bold;
+}
+.readyBtn {
+  min-width: 180px;
+  padding: 12px 24px;
+  font-size: 1rem;
+}
+
+.worldView {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: radial-gradient(ellipse at 50% 35%, #143c4c, #07131f 92%);
+}
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+  background-color: #0e2738;
+  background-image:
+    repeating-linear-gradient(0deg, #081b29 0 2px, transparent 2px 48px),
+    repeating-linear-gradient(90deg, #081b29 0 2px, transparent 2px 48px),
+    repeating-linear-gradient(45deg, #123143 0 2px, transparent 2px 16px);
+  box-shadow: inset 0 0 80px 20px #020b14;
+  cursor: grab;
+}
+.world:active {
+  cursor: grabbing;
+}
+.mapRoom {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 7px 8px 9px;
+  background: radial-gradient(ellipse at 54% 0%, #467389, #114151 56%, #0c2537);
+  box-shadow:
+    0 0 0 4px #35586c,
+    0 0 0 8px #081624,
+    0 0 26px 8px #020d17,
+    inset 0 0 18px #020b13;
+  border-radius: 2px;
+}
+.mapRoom.taken {
+  background: radial-gradient(ellipse at 54% 0%, #4b7a8d, #124557 56%, #0c2537);
+}
+.mapRoom.mine {
+  box-shadow:
+    0 0 0 4px #4de8c8,
+    0 0 0 8px #082e33,
+    0 0 30px 10px #2ee0c066,
+    inset 0 0 18px #020b13;
+}
+.mapRoom:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    116deg,
+    transparent 28%,
+    #94f7ff24 29% 32%,
+    transparent 33% 34%,
+    #89efff22 35% 44%,
+    transparent 45%
+  );
+}
+.mapTiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(4, 1fr);
+  gap: 1.5px;
+  width: 100%;
+  height: 100%;
+  position: relative;
+  z-index: 1;
+}
+.mapTile {
+  border: 1px solid #06142066;
+  box-shadow: inset 1px 1px #99e8ef1c;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  border-radius: 3px;
+  padding: 0;
+  color: #d7eef4;
+}
+.mapTile:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.mapTile:not(:disabled):hover {
+  background: #1a4a5a80;
+}
+.mapTile.selected {
+  outline: 2px solid #6ffff0;
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+.mapTile svg {
+  position: absolute;
+  inset: 4%;
+  width: 92%;
+  height: 92%;
+  filter: drop-shadow(0 2px 1px #000a);
+}
+.mapTile .icon {
+  inset: 10%;
+  width: 80%;
+  height: 80%;
+}
+.mapTile .plus {
+  width: 62%;
+  height: 62%;
+  font-size: 0.95rem;
+}
+.mapTile .sleeper {
+  position: absolute;
+  top: 2%;
+  left: 22%;
+  width: 56%;
+  height: 56%;
+}
+.mapTile small {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  font-size: 0.58rem;
+  border-radius: 4px;
+  padding: 0 2px;
+  background: #05111de0;
+  color: #fff;
+  font-style: normal;
+  line-height: 1.35;
+}
+.mapTile .laser {
+  inset: 0;
+}
+.mapTile .gain {
+  font-size: 0.68rem;
+  top: 12%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.roomBadge {
+  position: absolute;
+  z-index: 6;
+  top: -25px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.66rem;
+  font-weight: bold;
+  color: #eafcff;
+  background: #071b2de6;
+  border: 1px solid #456981;
+  border-radius: 9px;
+  padding: 1px 8px;
+  pointer-events: none;
+}
+.mapRoom.mine .roomBadge {
+  border-color: #4de8c8;
+  color: #9dffec;
+}
+.mapRoom.mine .mapGate {
+  opacity: 1;
+}
+.mapGate {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: -30px;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 50px;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid #456981;
+  background: #071b2d;
+  display: grid;
+  place-items: center;
+  opacity: 0.82;
+}
+.mapGate:disabled {
+  cursor: default;
+}
+.mapGate svg {
+  position: absolute;
+  inset: 3px;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  filter: drop-shadow(0 3px 2px #0008);
+}
+.mapGate small {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  font-size: 0.58rem;
+  font-weight: bold;
+  border-radius: 4px;
+  padding: 0 2px;
+  background: #05111de0;
+  color: #fff;
+  white-space: nowrap;
+}
+.mapGate .meter {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -8px;
+  height: 4px;
+  border-width: 1px;
+}
+.mapGate.selected {
+  outline: 2px solid #6ffff0;
+  outline-offset: 1px;
+}
+.mapGhost {
+  position: absolute;
+  z-index: 7;
+  width: 62px;
+  transform: translate(-50%, -72%);
+  text-align: center;
+  pointer-events: none;
+}
+.mapGhost > div {
+  aspect-ratio: 1;
+  animation: float 1.6s infinite ease-in-out;
+  filter: drop-shadow(0 0 9px #de55fb91);
+}
+.mapGhost > span {
+  position: absolute;
+  bottom: 98%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.62rem;
+  background: #20152ce6;
+  padding: 1px 5px;
+  z-index: 1;
+  border-radius: 4px;
+}
+.mapGhost .meter {
+  height: 5px;
+  width: 58px;
+}
+.mapGhost.strike > div {
+  animation: hit 0.38s;
+}
+.mapMe {
+  position: absolute;
+  z-index: 8;
+  width: 42px;
+  height: 56px;
+  transform: translate(-50%, -80%);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px #000a);
+  animation: float 1.9s infinite ease-in-out;
+}
+.mapMe small {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  background: #43edc5;
+  color: #102136;
+  font-size: 0.6rem;
+  font-weight: bold;
+  border-radius: 6px;
+  padding: 0 5px;
+  white-space: nowrap;
+}
+.mapTip {
+  position: absolute;
+  z-index: 10;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: 94%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 0.72rem;
+  color: #d6eef6;
+  background: #04121ee6;
+  border: 1px solid #376170;
+  border-radius: 14px;
+  padding: 4px 12px;
+}
+.stick {
+  position: absolute;
+  z-index: 12;
+  left: 16px;
+  bottom: 16px;
+  width: 94px;
+  height: 94px;
+  border-radius: 50%;
+  border: 2px solid #4b7f92;
+  background: radial-gradient(#1d4a5bcc, #0a2233dd);
+  box-shadow:
+    inset 0 0 14px #020c15,
+    0 3px 10px #0008;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+.stick i {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid #b8fff1;
+  background: radial-gradient(#8ffbe6, #1f8f88);
+  box-shadow: 0 2px 6px #000a;
+  pointer-events: none;
+}
+.lie {
+  position: absolute;
+  z-index: 13;
+  right: 14px;
+  bottom: 20px;
+  padding: 11px 18px;
+  font-size: 0.95rem;
+  box-shadow:
+    0 0 0 2px #0c3d3a,
+    0 0 20px #2ee0c099;
+  animation: breathe 1.1s infinite alternate ease-in-out;
+}
+.backMe {
+  position: absolute;
+  z-index: 12;
+  right: 12px;
+  bottom: 16px;
+  padding: 7px 12px;
+  font-size: 0.8rem;
+}
+.dock.locked {
+  justify-content: center;
+}
+.dockHint {
+  color: #9dc2cf;
+  font-size: 0.85rem;
+}
+.frozen .world *,
+.frozen .prepare * {
+  animation-play-state: paused !important;
+}
+@keyframes breathe {
+  to {
+    box-shadow:
+      0 0 0 2px #0c3d3a,
+      0 0 26px #2ee0ccee;
+  }
+}
+@media (max-width: 420px) {
+  .mapTip {
+    font-size: 0.66rem;
+    max-width: 96%;
+  }
+  .stick {
+    width: 84px;
+    height: 84px;
+    left: 12px;
+    bottom: 12px;
+  }
+  .lie {
+    right: 10px;
+    bottom: 16px;
+    padding: 10px 14px;
+  }
+}
