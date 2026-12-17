@@ -7,6 +7,7 @@ function building(kind: Kind, level: number, now: number): Building {
 export function newPlayer(c: GameConfig): Player {
   return {
     room: null,
+    locked: false,
     alive: true,
     gold: c.initialGold,
     power: c.initialPower,
@@ -19,8 +20,10 @@ export function newPlayer(c: GameConfig): Player {
   }
 }
 
+// 上床即占房并自动锁门（原版：躺床后房门自动上锁，游戏正式开始）。
 export function moveIn(g: Game, p: Player, room: string) {
   p.room = room
+  p.locked = true
   p.slots[0] = building('bed', 1, g.elapsedMs)
 }
 
@@ -62,7 +65,8 @@ export function preview(g: Game, p: Player, { action, slot, kind }: Command): Qu
 
   if (g.result) return reply('对局已结束')
   if (g.paused) return reply('游戏已暂停')
-  if (!p.room) return reply('请先选房上床')
+  if (!p.room) return reply('请先进入房间并上床')
+  if (!p.locked) return reply('请先锁门，再建造')
   if (!p.alive || p.doorHp <= 0) return reply('门已被摧毁！！！')
   if (action === 'build') {
     if (b) return reply('此处已有建筑')

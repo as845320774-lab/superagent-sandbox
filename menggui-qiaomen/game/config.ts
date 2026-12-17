@@ -30,6 +30,8 @@ export const gameConfig = {
   rethinkAfterLevel: 5,
   lateRethinkMs: 20_000,
   ai: {
+    // 准备阶段 5 名 AI 队友依次准备完毕的耗时（毫秒）；全部准备后进入选房大地图。
+    readyMs: [800, 1600, 2400, 3200, 4000],
     chooseMs: [3000, 6000, 9000, 12_000, 15_000],
     decisionMs: 1000,
     bedBeforeTower: 4,

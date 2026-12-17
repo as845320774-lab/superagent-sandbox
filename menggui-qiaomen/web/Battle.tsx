@@ -1,16 +1,47 @@
-import { memo, useEffect, useReducer, useRef, type CSSProperties } from 'react'
+import {
+  memo,
+  useEffect,
+  useReducer,
+  useRef,
+  type CSSProperties,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from 'react'
 import { sound } from './sound'
-import { Wall } from './Wall'
 import { xpNeeded, quote, type Kind, type Game } from '../game'
 import { type Session } from './session'
 import { Icon, Modal } from './ui'
 import { builds, devices, details, effect, getTime, ghostStatus, lineNames, shortcuts } from './viewModel'
+import {
+  centerOf,
+  doorOf,
+  ROOM_H,
+  ROOM_W,
+  rooms,
+  SPAWN,
+  TILE,
+  WORLD_H,
+  WORLD_W,
+  type RoomRect,
+} from './world'
 import { Building, Hero, Ghost } from './art'
 import { type Profile, metaConfig } from '../shared'
 import './battle.css'
+import './world.css'
 
 type Controls = { s: Session; draw: () => void; tell: (msg: string) => void }
 type Props = { s: Session; profile: Profile; tell: Controls['tell']; finish: () => void; quit: () => void }
+// 大地图相机：x/y 是视口左上角在世界里的像素位置；follow 时跟随玩家；focus 是最近查看的玩家下标。
+type Cam = { x: number; y: number; follow: boolean; focus: number | null }
+// 选房阶段的输入：虚拟摇杆 + WASD/方向键。
+type Input = { jx: number; jy: number; keys: Set<string>; stick: number | null }
+
+const WORLD_PX = { w: WORLD_W * TILE, h: WORLD_H * TILE }
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
+const lerp = (a: { x: number; y: number }, b: { x: number; y: number }, t: number) => ({
+  x: a.x + (b.x - a.x) * t,
+  y: a.y + (b.y - a.y) * t,
+})
 const person = (i: number, who: number) => (i === 0 ? who : i <= who ? i - 1 : i)
 const face = (i: number, p: Profile) => (
   <Hero who={person(i, p.selectedCharacter)} skin={i === 0 ? p.selectedSkins[p.selectedCharacter] : 0} />
@@ -35,46 +66,93 @@ const StillFace = memo(function StillFace({ i, p }: { i: number; p: Profile }) {
   return face(i, p)
 })
 
-function Lobby({ s, draw, tell, profile }: Controls & { profile: Profile }) {
-  const g = s.game
+function clampCam(cam: Cam, el: HTMLElement | null) {
+  const w = el?.clientWidth ?? 0,
+    h = el?.clientHeight ?? 0
+  cam.x = clamp(cam.x, 0, Math.max(0, WORLD_PX.w - w))
+  cam.y = clamp(cam.y, 0, Math.max(0, WORLD_PX.h - h))
+}
+function centerCam(cam: Cam, el: HTMLElement | null, wx: number, wy: number) {
+  const w = el?.clientWidth ?? 0,
+    h = el?.clientHeight ?? 0
+  cam.x = wx * TILE - w / 2
+  cam.y = wy * TILE - h / 2
+  clampCam(cam, el)
+}
+function direction(input: Input) {
+  let x = input.jx,
+    y = input.jy
+  const k = input.keys
+  if (k.has('d') || k.has('arrowright')) x += 1
+  if (k.has('a') || k.has('arrowleft')) x -= 1
+  if (k.has('s') || k.has('arrowdown')) y += 1
+  if (k.has('w') || k.has('arrowup')) y -= 1
+  const len = Math.hypot(x, y)
+  if (len > 1) {
+    x /= len
+    y /= len
+  }
+  return { x, y }
+}
+// 猎梦者的画面位置：在出生点与目标房门外之间沿直线往返。
+function ghostPos(g: Game) {
+  const h = g.ghost
+  const target = h.target != null ? g.players[h.target] : null
+  const rect = target?.room ? rooms(g.config.roomIds).find((r) => r.id === target.room) : undefined
+  const door = rect ? doorOf(rect) : SPAWN
+  const t = clamp((g.elapsedMs - h.phaseStartMs) / Math.max(1, h.travelMs), 0, 1)
+  if (h.phase === 'approach') return lerp(SPAWN, door, t)
+  if (h.phase === 'retreat') return lerp(door, SPAWN, t)
+  if (h.phase === 'attack') return door
+  return SPAWN
+}
+
+function Prepare({ s, profile, draw }: Controls & { profile: Profile }) {
+  const count = s.ready.filter(Boolean).length
   return (
-    <section className="rooms">
-      <h2>选择一间空房</h2>
-      <span>点空房上床，倒计时结束后猎梦者出没</span>
-      <div className="roomGrid">
-        {g.config.roomIds.map((id) => {
-          const i = g.players.findIndex((p) => p.room === id)
-          return (
-            <button
-              key={id}
-              disabled={i >= 0}
-              aria-label={id + (i < 0 ? ' 空房' : ' 已入住')}
-              onClick={() => {
-                const error = s.enter(id)
-                if (error) tell(error)
-                draw()
-              }}
-            >
-              <b>{id}</b>
-              <div>{i < 0 ? <Asset kind="bed" /> : <StillFace i={i} p={profile} />}</div>
-              <span>{i < 0 ? '空房' : metaConfig.characters[person(i, profile.selectedCharacter)].name}</span>
-            </button>
-          )
-        })}
+    <section className="prepare" aria-label="准备阶段">
+      <h2>准备阶段</h2>
+      <p>所有玩家准备后进入宿舍楼，开始 30 秒选房</p>
+      <div className="readyGrid">
+        {s.game.players.map((_, i) => (
+          <div key={i} className={'readyCard' + (s.ready[i] ? ' is-ready' : '')}>
+            <span className="readyFace">
+              <StillFace i={i} p={profile} />
+            </span>
+            <b>{i === 0 ? '我' : metaConfig.characters[person(i, profile.selectedCharacter)].name}</b>
+            <small>{s.ready[i] ? '已准备' : '准备中…'}</small>
+          </div>
+        ))}
       </div>
-      <span>
-        已上床 {g.players.filter((p) => p.room).length} / {g.players.length}
-      </span>
+      <p className="readyCount">
+        已准备 {count} / {s.ready.length}
+      </p>
+      <button
+        className="btn mint readyBtn"
+        disabled={s.ready[0]}
+        onClick={() => {
+          s.readyUp()
+          draw()
+        }}
+      >
+        {s.ready[0] ? '等待队友准备…' : '准备'}
+      </button>
     </section>
   )
 }
 
-function Hud({ s, profile, draw }: Controls & { profile: Profile }) {
-  const { game: g, me, room } = s,
+function Hud({
+  s,
+  profile,
+  draw,
+  cam,
+  look,
+}: Controls & { profile: Profile; cam: Cam; look: (index: number) => void }) {
+  const { game: g, me } = s,
     { ghost: h } = g
-  const time = getTime(g)
+  const time = s.stage === 'prepare' ? { label: '准备', time: '--:--' } : getTime(g)
   const need = xpNeeded(g)
-  const max = g.config.buildings.door[room.door.level - 1].hp
+  const max = g.config.buildings.door[me.door.level - 1].hp
   return (
     <header className="hud">
       <div className="wallet">
@@ -103,15 +181,15 @@ function Hud({ s, profile, draw }: Controls & { profile: Profile }) {
         </strong>
       </div>
       <div className="bars">
-        <div className={room.doorHp < max * 0.3 ? 'danger' : ''}>
+        <div className={me.doorHp < max * 0.3 ? 'danger' : ''}>
           <span>
-            <Asset kind="door" level={room.door.level} />
+            <Asset kind="door" level={me.door.level} />
           </span>
-          <b>{room.room || ''} 门</b>
+          <b>{me.room || '我的'} 门</b>
           <strong>
-            {Math.floor(room.doorHp)}/{max}
+            {Math.floor(me.doorHp)}/{max}
           </strong>
-          <Meter hp={room.doorHp} max={max} />
+          <Meter hp={me.doorHp} max={max} />
         </div>
         <div title={need ? '猎梦者经验 ' + h.xp + '/' + need : '猎梦者已满级'}>
           <span>
@@ -128,16 +206,13 @@ function Hud({ s, profile, draw }: Controls & { profile: Profile }) {
         {g.players.map((p, i) => (
           <button
             key={i}
-            className={(i === s.camera && me.room ? 'selected ' : '') + (h.target === i ? 'hunted' : '')}
+            className={(cam.focus === i ? 'selected ' : '') + (h.target === i ? 'hunted' : '')}
             aria-label={
               (i === 0 ? '我的房间' : metaConfig.characters[person(i, profile.selectedCharacter)].name) +
               (p.room || '选房中')
             }
-            disabled={!me.room || !p.room || !p.alive}
-            onClick={() => {
-              s.look(i)
-              draw()
-            }}
+            disabled={!p.room || !p.alive}
+            onClick={() => look(i)}
           >
             <StillFace i={i} p={profile} />
             <small>{!p.alive ? '已淘汰' : p.room || '选房中'}</small>
@@ -148,190 +223,320 @@ function Hud({ s, profile, draw }: Controls & { profile: Profile }) {
       </nav>
       <div className="mission">
         <i>◆</i>
-        {!me.room ? '进入一间无人的房间，上床' : '击败猎梦者或抵御至天亮'}
+        {!me.room ? '移动角色进入空房，上床并锁门' : '击败猎梦者或抵御至天亮'}
         <b>未完成</b>
       </div>
     </header>
   )
 }
 
-function Hunter({ g }: { g: Game }) {
+function MapRoom({
+  s,
+  profile,
+  draw,
+  room,
+  owner,
+}: Controls & { profile: Profile; room: RoomRect; owner: number }) {
+  const { game: g } = s
   const h = g.ghost
-  const t = Math.min(1, (g.elapsedMs - h.phaseStartMs) / Math.max(1, h.travelMs))
-  const left = h.phase === 'approach' ? 100 - t * 50 : h.phase === 'retreat' ? 50 - t * 60 : 50
+  const mine = owner === 0
+  const locked = mine && s.me.locked
+  const p = owner >= 0 ? g.players[owner] : null
+  const player = person(owner < 0 ? 0 : owner, profile.selectedCharacter)
+  const doorHit = owner >= 0 && h.target === owner && h.phase === 'attack' && h.lastAttackMs >= 0 && g.elapsedMs - h.lastAttackMs < 300
+  const badge = room.id + ' · ' + (owner < 0 ? '空房' : mine ? '我的房间' : metaConfig.characters[person(owner, profile.selectedCharacter)].name)
   return (
-    <div className={'hunter ' + h.phase} style={{ left: left + '%' }}>
+    <section
+      className={'mapRoom' + (owner >= 0 ? ' taken' : '') + (mine ? ' mine' : '') + (locked ? ' locked' : '')}
+      style={{ left: room.x * TILE, top: room.y * TILE, width: ROOM_W * TILE, height: ROOM_H * TILE }}
+      aria-label={room.id + ' 房间'}
+    >
+      <span className="roomBadge">{badge}</span>
+      <div className="mapTiles">
+        {Array.from({ length: ROOM_W * ROOM_H }, (_, i) => {
+          const b = p ? p.slots[i] : i === 0 ? { kind: 'bed' as Kind, level: 1, cycleStartMs: 0, lastShotMs: -1, lastYieldMs: -1 } : null
+          const recent = b && b.lastShotMs >= 0 && g.elapsedMs - b.lastShotMs < 300
+          const output =
+            b &&
+            (b.kind === 'bed' || b.kind === 'game' || b.kind === 'mine') &&
+            b.lastYieldMs > 0 &&
+            g.elapsedMs - b.lastYieldMs < 400
+          const level = b && g.config.buildings[b.kind][b.level - 1]
+          return (
+            <button
+              key={i}
+              disabled={!locked}
+              aria-hidden={mine ? undefined : true}
+              tabIndex={mine ? undefined : -1}
+              className={'tile mapTile ' + (b ? 'built ' : '') + (mine && s.site?.slot === i ? 'selected ' : '')}
+              onClick={() => {
+                s.open(i)
+                draw()
+              }}
+              aria-label={
+                b
+                  ? (level?.blueprint ? '' : lineNames[b.kind] + ' ') + level?.name + ' ' + b.level + '级'
+                  : '空地 ' + i
+              }
+            >
+              {b ? (
+                <>
+                  <Asset kind={b.kind} level={b.level} />
+                  {b.kind === 'bed' && p && (
+                    <span className="sleeper">
+                      <Hero who={player} pose="sleep" skin={mine ? profile.selectedSkins[player] : 0} />
+                    </span>
+                  )}
+                  {p && <small>{b.level}级</small>}
+                  {recent && (
+                    <i
+                      key={b.lastShotMs}
+                      className="laser"
+                      style={
+                        {
+                          '--x': (1.5 - (i % 4)) * 100 + '%',
+                          '--y': (4.75 - Math.floor(i / 4)) * 100 + '%',
+                        } as CSSProperties
+                      }
+                    />
+                  )}
+                  {output && level && (
+                    <i className={'gain ' + b.kind} key={b.lastYieldMs}>
+                      +{level.goldPerSec || level.powerPerSec * (b.level === 1 ? 2 : 1)}
+                    </i>
+                  )}
+                </>
+              ) : (
+                <span className="plus">+</span>
+              )}
+            </button>
+          )
+        })}
+      </div>
+      {p && (
+        <button
+          className={'mapGate' + (doorHit ? ' ouch' : '') + (mine && s.site?.slot === -1 ? ' selected' : '')}
+          disabled={!locked}
+          aria-hidden={mine ? undefined : true}
+          tabIndex={mine ? undefined : -1}
+          onClick={() => {
+            s.open(-1)
+            draw()
+          }}
+          aria-label={'门 ' + p.door.level + '级'}
+        >
+          <Asset kind="door" level={p.door.level} />
+          <small>{p.repairEndMs ? '修复中' : p.door.level + '级'}</small>
+          {mine && <Meter hp={p.doorHp} max={g.config.buildings.door[p.door.level - 1].hp} />}
+        </button>
+      )}
+    </section>
+  )
+}
+
+function GhostSprite({ g }: { g: Game }) {
+  const h = g.ghost
+  // 选房倒计时结束前猎梦者尚未出没，不显示在出生点。
+  if (h.phase === 'dead' || h.phase === 'waiting') return null
+  const pos = ghostPos(g)
+  const recent = h.lastAttackMs >= 0 && g.elapsedMs - h.lastAttackMs < 400
+  return (
+    <div
+      className={'mapGhost ' + h.phase + (recent ? ' strike' : '')}
+      style={{ left: pos.x * TILE, top: pos.y * TILE }}
+      aria-label="猎梦者"
+    >
       <span>
         猎梦者 Lv.{h.level}
         <Meter hp={h.hp} max={h.maxHp} />
       </span>
-      <div
-        key={h.lastAttackMs}
-        className={h.lastAttackMs >= 0 && g.elapsedMs - h.lastAttackMs < 400 ? 'strike' : ''}
-      >
-        <div key={h.lastHitMs} className={h.lastHitMs >= 0 && g.elapsedMs - h.lastHitMs < 300 ? 'ouch' : ''}>
-          <Ghost />
-        </div>
+      <div>
+        <Ghost />
       </div>
     </div>
   )
 }
 
-function Field({ s, profile, draw, tell }: Controls & { profile: Profile }) {
-  const { room: r, game: g, camera } = s
-  const h = g.ghost
-  const onMe = h.target === camera
-  const target = h.target == null ? null : g.players[h.target]
-  const select = (slot: number) => {
-    s.open(slot)
+function WorldMap({
+  s,
+  profile,
+  draw,
+  tell,
+  cam,
+  input,
+  viewRef,
+}: Controls & {
+  profile: Profile
+  cam: RefObject<Cam>
+  input: RefObject<Input>
+  viewRef: RefObject<HTMLDivElement | null>
+}) {
+  const { game: g, me } = s
+  const camera = cam.current!
+  const controls = input.current!
+  const drag = useRef<{ id: number; x: number; y: number; camX: number; camY: number } | null>(null)
+  const inside = s.insideRoom
+  const width = viewRef.current?.clientWidth ?? 0
+  const height = viewRef.current?.clientHeight ?? 0
+  const offX = Math.max(0, (width - WORLD_PX.w) / 2)
+  const offY = Math.max(0, (height - WORLD_PX.h) / 2)
+
+  // 拖动地面平移视野；自己房间的可点按钮与摇杆不参与拖动，其余房间的禁用格子仍可拖动。
+  const panDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if ((e.target as Element).closest('button:not(:disabled), .stick')) return
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, camX: camera.x, camY: camera.y }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const panMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    const dx = e.clientX - d.x,
+      dy = e.clientY - d.y
+    if (Math.abs(dx) + Math.abs(dy) > 4) {
+      camera.follow = false
+      camera.focus = null
+    }
+    camera.x = d.camX - dx
+    camera.y = d.camY - dy
+    clampCam(camera, viewRef.current)
     draw()
   }
-  const player = person(camera, profile.selectedCharacter)
-  const doorHit = onMe && h.phase === 'attack' && h.lastAttackMs >= 0 && g.elapsedMs - h.lastAttackMs < 300
+  const panUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (drag.current?.id === e.pointerId) drag.current = null
+  }
+
+  const stickAt = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const max = r.width / 2 - 12
+    let dx = e.clientX - (r.left + r.width / 2)
+    let dy = e.clientY - (r.top + r.height / 2)
+    const len = Math.hypot(dx, dy)
+    if (len > max) {
+      dx *= max / len
+      dy *= max / len
+    }
+    controls.jx = dx / max
+    controls.jy = dy / max
+  }
+  const stickDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    controls.stick = e.pointerId
+    e.currentTarget.setPointerCapture(e.pointerId)
+    stickAt(e)
+    draw()
+  }
+  const stickMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (controls.stick !== e.pointerId) return
+    stickAt(e)
+    draw()
+  }
+  const stickUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (controls.stick !== e.pointerId) return
+    controls.stick = null
+    controls.jx = 0
+    controls.jy = 0
+    draw()
+  }
+
   return (
-    <>
-      <section className="field">
-        <div className="roomCaption">
-          <b>
-            {r.room} · {camera === 0 ? '我的房间' : metaConfig.characters[player].name}
-          </b>
-          {target && h.target !== camera ? (
-            <button
-              className="trace"
-              onClick={() => {
-                s.look(h.target!)
-                draw()
-              }}
-            >
-              {ghostStatus(g)} ›
-            </button>
-          ) : (
-            <span className={onMe ? 'warning' : ''}>{ghostStatus(g)}</span>
-          )}
-        </div>
-        <div className="stage">
-          <Wall />
-          <Wall right />
-          <div className="tiles">
-            <div className="roomWall">
-              <i />
-              <i />
-              <i />
-            </div>
-            {r.slots.map((b, i) => {
-              const recent = b && b.lastShotMs >= 0 && g.elapsedMs - b.lastShotMs < 300
-              const output =
-                b &&
-                (b.kind === 'bed' || b.kind === 'game' || b.kind === 'mine') &&
-                b.lastYieldMs > 0 &&
-                g.elapsedMs - b.lastYieldMs < 400
-              const level = b && g.config.buildings[b.kind][b.level - 1]
-              return (
-                <button
-                  key={i}
-                  disabled={camera !== 0}
-                  className={'tile ' + (b ? 'built ' : '') + (s.site?.slot === i ? 'selected' : '')}
-                  onClick={() => select(i)}
-                  aria-label={
-                    b
-                      ? (level?.blueprint ? '' : lineNames[b.kind] + ' ') + level?.name + ' ' + b.level + '级'
-                      : '空地 ' + i
-                  }
-                >
-                  {b ? (
-                    <>
-                      <Asset kind={b.kind} level={b.level} />
-                      {b.kind === 'bed' && (
-                        <span className="sleeper">
-                          <Hero
-                            who={player}
-                            pose="sleep"
-                            skin={camera === 0 ? profile.selectedSkins[player] : 0}
-                          />
-                        </span>
-                      )}
-                      <small>{b.level}级</small>
-                      {recent && (
-                        <i
-                          key={b.lastShotMs}
-                          className="laser"
-                          style={
-                            {
-                              '--x': (1.5 - (i % 4)) * 100 + '%',
-                              '--y': (4.75 - Math.floor(i / 4)) * 100 + '%',
-                            } as CSSProperties
-                          }
-                        />
-                      )}
-                      {output && level && (
-                        <i className={'gain ' + b.kind} key={b.lastYieldMs}>
-                          +{level.goldPerSec || level.powerPerSec * (b.level === 1 ? 2 : 1)}
-                        </i>
-                      )}
-                    </>
-                  ) : (
-                    <span className="plus">+</span>
-                  )}
-                </button>
-              )
-            })}
-            <div className="ledge" />
-            <button
-              onClick={() => select(-1)}
-              disabled={camera !== 0}
-              className={'gate ' + (doorHit ? 'ouch ' : '') + (s.site?.slot === -1 ? 'selected' : '')}
-              aria-label={'门 ' + r.door.level + '级'}
-            >
-              <Asset kind="door" level={r.door.level} />
-              <small>{r.repairEndMs ? '修复中' : r.door.level + '级'}</small>
-            </button>
-            {onMe && <Hunter g={g} />}
+    <div
+      className="worldView"
+      ref={viewRef}
+      onPointerDown={panDown}
+      onPointerMove={panMove}
+      onPointerUp={panUp}
+      onPointerCancel={panUp}
+    >
+      <div
+        className="world"
+        style={{
+          width: WORLD_PX.w,
+          height: WORLD_PX.h,
+          transform: `translate(${offX - camera.x}px, ${offY - camera.y}px)`,
+        }}
+      >
+        {rooms(g.config.roomIds).map((r) => (
+          <MapRoom key={r.id} s={s} profile={profile} draw={draw} tell={tell} room={r} owner={g.players.findIndex((p) => p.room === r.id)} />
+        ))}
+        <GhostSprite g={g} />
+        {s.stage === 'select' && !me.room && (
+          <div className="mapMe" style={{ left: s.avatar.x * TILE, top: s.avatar.y * TILE }} aria-label="我的角色">
+            <Hero who={profile.selectedCharacter} skin={profile.selectedSkins[profile.selectedCharacter]} pose="stand" />
+            <small>我</small>
           </div>
-          <div className="passage">
-            <span>走 廊</span>
-            {h.phase !== 'waiting' && (
-              <small>
-                猎梦者 Lv.{h.level}
-                <br />
-                {xpNeeded(g) ? '经验 ' + h.xp + '/' + xpNeeded(g) : '已满级'}
-              </small>
-            )}
-          </div>
-        </div>
-      </section>
-      <nav className="dock" aria-label="建造">
-        {camera !== 0 ? (
-          <button
-            className="btn mint"
-            onClick={() => {
-              s.look(0)
-              draw()
-            }}
-          >
-            返回我的房间
-          </button>
-        ) : (
-          shortcuts.map((kind) => (
-            <button
-              key={kind}
-              onClick={() => {
-                const msg = s.shortcut(kind)
-                if (msg) tell(msg)
-                draw()
-              }}
-            >
-              <span>
-                <Asset
-                  kind={kind}
-                  level={kind === 'bed' ? r.slots[0]?.level : kind === 'door' ? r.door.level : 1}
-                />
-              </span>
-              {lineNames[kind]}
-            </button>
-          ))
         )}
+      </div>
+      <div className="mapTip" role="status">
+        {!me.room
+          ? '倒计时结束前：移动角色进入空房，上床并锁门'
+          : me.room + ' 已锁门 · 拖动屏幕或点队友头像查看其他房间'}
+      </div>
+      {s.stage === 'select' && !me.room && (
+        <div
+          className="stick"
+          aria-label="移动摇杆"
+          onPointerDown={stickDown}
+          onPointerMove={stickMove}
+          onPointerUp={stickUp}
+          onPointerCancel={stickUp}
+        >
+          <i style={{ transform: `translate(${controls.jx * 30}px, ${controls.jy * 30}px)` }} />
+        </div>
+      )}
+      {inside && (
+        <button
+          className="btn mint lie"
+          onClick={() => {
+            const error = s.enter(inside)
+            if (error) tell(error)
+            draw()
+          }}
+        >
+          上床并锁门
+        </button>
+      )}
+      {me.room && (camera.focus !== 0 || !camera.follow) && !s.game.paused && (
+        <button
+          className="btn backMe"
+          onClick={() => {
+            camera.focus = 0
+            camera.follow = true
+            draw()
+          }}
+        >
+          回到我的房间
+        </button>
+      )}
+    </div>
+  )
+}
+
+function Dock({ s, draw, tell }: Controls) {
+  const { me, game: g } = s
+  if (!me.locked)
+    return (
+      <nav className="dock locked" aria-label="建造">
+        <span className="dockHint">进入空房并上床锁门后才能建造</span>
       </nav>
-    </>
+    )
+  return (
+    <nav className="dock" aria-label="建造">
+      {shortcuts.map((kind) => (
+        <button
+          key={kind}
+          onClick={() => {
+            const msg = s.shortcut(kind)
+            if (msg) tell(msg)
+            draw()
+          }}
+        >
+          <span>
+            <Asset kind={kind} level={kind === 'bed' ? me.slots[0]?.level : kind === 'door' ? me.door.level : 1} />
+          </span>
+          {lineNames[kind]}
+        </button>
+      ))}
+    </nav>
   )
 }
 
@@ -498,49 +703,106 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
   const [, draw] = useReducer((n) => n + 1, 0)
   const done = useRef(finish)
   done.current = finish
+  const cam = useRef<Cam>({ x: 0, y: 0, follow: true, focus: 0 })
+  const input = useRef<Input>({ jx: 0, jy: 0, keys: new Set(), stick: null })
+  const viewRef = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     let frame: number
+    let last = 0
     const animate = (now: number) => {
-      const last = s.game.ghost.lastAttackMs
-      if (s.advance(now)) {
-        if (s.game.ghost.lastAttackMs !== last && s.game.ghost.target === s.camera) sound.knock()
-        draw()
+      const dt = last ? Math.min(100, Math.max(0, now - last)) : 0
+      last = now
+      const lastAttack = s.game.ghost.lastAttackMs
+      s.advance(now)
+      const controls = input.current
+      if (s.stage === 'select' && !s.me.room && !s.game.paused) {
+        const v = direction(controls)
+        if (v.x || v.y) s.move(v.x, v.y, dt)
       }
+      if (cam.current.follow && s.stage !== 'prepare') {
+        const c = s.me.room
+          ? centerOf(rooms(s.game.config.roomIds).find((r) => r.id === s.me.room)!)
+          : s.avatar
+        centerCam(cam.current, viewRef.current, c.x, c.y)
+      }
+      if (s.game.ghost.lastAttackMs !== lastAttack && s.game.ghost.target === 0) sound.knock()
+      draw()
       if (s.game.result) return done.current()
       frame = requestAnimationFrame(animate)
+    }
+    const moveKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'])
+    const down = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase()
+      if (key === 'escape') {
+        if (s.game.paused) return
+        e.preventDefault()
+        if (s.site) s.site = null
+        else s.pause(true)
+        draw()
+      } else if (moveKeys.has(key) && s.stage === 'select' && !s.me.room && !s.game.paused) {
+        e.preventDefault()
+        input.current.keys.add(key)
+      }
+    }
+    const up = (e: KeyboardEvent) => {
+      input.current.keys.delete(e.key.toLowerCase())
+    }
+    const blur = () => {
+      input.current.keys.clear()
+      input.current.jx = 0
+      input.current.jy = 0
+      input.current.stick = null
     }
     const hidden = () => {
       if (document.hidden) {
         s.pause(true)
-        draw()
-      }
-    }
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !s.game.paused) {
-        e.preventDefault()
-        if (s.site) s.site = null
-        else s.pause(true)
+        blur()
         draw()
       }
     }
     frame = requestAnimationFrame(animate)
     document.addEventListener('visibilitychange', hidden)
-    document.addEventListener('keydown', escape)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
     return () => {
       cancelAnimationFrame(frame)
       document.removeEventListener('visibilitychange', hidden)
-      document.removeEventListener('keydown', escape)
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
     }
   }, [s])
   const resume = () => {
+    input.current.keys.clear()
     s.pause(false)
+    draw()
+  }
+  const look = (i: number) => {
+    const p = s.game.players[i]
+    if (!p.room) return
+    cam.current.focus = i
+    cam.current.follow = i === 0
+    const rect = rooms(s.game.config.roomIds).find((r) => r.id === p.room)
+    if (rect) {
+      const c = centerOf(rect)
+      centerCam(cam.current, viewRef.current, c.x, c.y)
+    }
+    s.site = null
     draw()
   }
   const controls = { s, draw, tell, profile }
   return (
     <div className={'battle page ' + (s.game.paused ? 'frozen' : '')}>
-      <Hud {...controls} />
-      {s.me.room ? <Field {...controls} /> : <Lobby {...controls} />}
+      <Hud {...controls} cam={cam.current} look={look} />
+      {s.stage === 'prepare' ? (
+        <Prepare {...controls} />
+      ) : (
+        <>
+          <WorldMap {...controls} cam={cam} input={input} viewRef={viewRef} />
+          <Dock {...controls} />
+        </>
+      )}
       {s.site && <Menu {...controls} />}
       {s.game.paused && (
         <Modal title="暂停" close={resume}>

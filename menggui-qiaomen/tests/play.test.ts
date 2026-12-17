@@ -3,16 +3,23 @@ import assert from 'node:assert/strict'
 import { gameConfig, quote, type Command } from '../game'
 import { Session } from '../web/session'
 
-// 走和触控同一条命令通道。只读取可见数据，不发钱、不改怪物、不改时钟参数。
+// 走和触控同一条命令通道：准备 → 走进 B2 上床锁门 → 建造。只读取可见数据，不发钱、不改怪物、不改时钟参数。
 function play(seed: number, defend: boolean) {
   const s = new Session('play-' + seed, seed, gameConfig)
   const g = s.game,
     me = s.me
-  s.advance(0)
-  s.advance(1000)
+  s.readyUp()
+  for (let t = 0; t <= 4000; t += 1000) s.advance(t)
+  s.advance(5000)
+  assert.equal(s.stage, 'select')
+  s.move(0, 1, 500)
+  s.move(-1, 0, 500)
+  s.move(0, -1, 500)
+  assert.equal(s.insideRoom, 'B2')
   assert.equal(s.enter('B2'), '')
+  assert.equal(me.locked, true)
   const log: string[] = []
-  for (let now = 2000; now <= gameConfig.dawnMs + 1000 && !g.result; now += 1000) {
+  for (let now = 6000; now <= gameConfig.dawnMs + 6000 && !g.result; now += 1000) {
     s.advance(now)
     if (!defend || g.result) continue
     const order = (cmd: Command) => {

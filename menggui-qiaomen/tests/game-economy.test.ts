@@ -41,13 +41,30 @@ test('入住房间前不产出、不扣款，选房互斥，开局资源和一�
   assert.match(chooseRoom(g, g.players[1].room!), /占用/)
   const free = g.config.roomIds.find((id) => id !== g.players[1].room)!
   assert.equal(chooseRoom(g, free), '')
-  assert.deepEqual([p.doorHp, p.door.level, p.slots[0]?.level], [60, 1, 1])
+  assert.deepEqual([p.doorHp, p.door.level, p.slots[0]?.level, p.locked], [60, 1, 1, true])
   assert.ok(chooseRoom(g, 'A2'))
   assert.equal(p.room, free)
   tick(g, 9)
   assert.equal(p.gold, 0)
   tick(g)
   assert.equal(p.gold, 1)
+})
+
+test('锁门后才能建造：进入房间但未锁门时拒绝一切建造、升级、修复和拆除', () => {
+  const g = createGame(7)
+  const p = g.players[0]
+  p.gold = 1_000_000
+  p.power = 1_000_000
+  p.room = 'A1' // 已进房但还没上床，房门未上锁
+  assert.equal(p.locked, false)
+  reject(g, build('at'), /锁门/)
+  reject(g, build('game'), /锁门/)
+  reject(g, upgrade(-1), /锁门/)
+  reject(g, repair, /锁门/)
+  p.room = null
+  assert.equal(chooseRoom(g, 'A1'), '')
+  assert.equal(p.locked, true)
+  run(g, build('at'))
 })
 
 test('五类建筑逐级扣目标价，封顶后无副作用，累计与 §8.15.3 校对', () => {
