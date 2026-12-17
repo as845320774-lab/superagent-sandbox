@@ -1,0 +1,91 @@
+import type { gameConfig } from './config'
+
+export type Device = 'repair' | 'smoney' | 'ice' | 'barb'
+export type Kind = 'bed' | 'door' | 'at' | 'game' | 'mine' | Device
+export type Level = {
+  name: string
+  description?: string
+  blueprint?: boolean
+  level: number
+  gold: number
+  power: number
+  goldPerSec: number
+  powerPerSec: number
+  hp: number
+  attack: number
+  range: number
+  prereq: string
+  refundGold: number
+  refundPower: number
+  dismantle: boolean
+  cap: number
+  cooldownMs: number
+}
+
+export type GameConfig = typeof gameConfig
+
+export interface Building {
+  kind: Kind
+  level: number
+  cycleStartMs: number
+  lastShotMs: number
+  lastYieldMs: number
+}
+
+export interface Player {
+  room: string | null
+  alive: boolean
+  gold: number
+  power: number
+  doorHp: number
+  door: Building
+  slots: (Building | null)[]
+  repairEndMs: number
+  cooldowns: Record<string, number>
+  inventory: Record<string, number>
+}
+
+export interface Ghost {
+  phase: 'waiting' | 'approach' | 'attack' | 'retreat' | 'heal' | 'dead'
+  target: number | null
+  phaseStartMs: number
+  travelMs: number
+  level: number
+  hp: number
+  maxHp: number
+  xp: number
+  kills: number
+  lastAttackMs: number
+  lastHitMs: number
+  lastHealMs: number
+  nextThinkMs: number
+  slowDelayMs: number
+  barbAtMs: number
+  x: number
+  y: number
+}
+
+export interface Game {
+  config: GameConfig
+  seed: number
+  rng: number
+  elapsedMs: number
+  paused: boolean
+  result: 'win' | 'loss' | null
+  reason: 'timeout' | 'breach' | 'dawn' | 'kill' | null
+  players: Player[]
+  ghost: Ghost
+}
+
+// slot -1 表示门，0 为左上角床，余下格子按行排序。
+export interface Command {
+  action: 'build' | 'upgrade' | 'sell' | 'repair'
+  slot: number
+  kind?: Kind
+}
+
+export interface Quote {
+  current: Level | null
+  next: Level | null
+  error: string
+}
