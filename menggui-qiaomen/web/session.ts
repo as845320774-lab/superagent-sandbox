@@ -1,6 +1,6 @@
 import { act, chooseRoom, createGame, tick, type Command, type GameConfig, type Kind } from '../game'
 import { BattleClock } from './clock'
-import { roomIndexAt, SPAWN, stepAvatar } from './world'
+import { advancePath, centerOf, findPath, getMap, insideRoomAt, stepAvatar, type Point } from './world'
 
 export type Site = { slot: number; kind: Kind; selling?: boolean }
 // prepare: 开局准备阶段（等所有玩家准备）；select: 大地图选房倒计时；battle: 猎梦者出没后的夜战。
@@ -12,7 +12,10 @@ export class Session {
   stage: Stage = 'prepare'
   ready: boolean[]
   // 玩家角色在大地图上的位置（格），上床后不再移动。
-  avatar = { ...SPAWN }
+  avatar: Point
+  // 点击空房后的自动寻路折线；摇杆/键盘输入会取消它。
+  auto: Point[] | null = null
+  autoRoom: string | null = null
   site: Site | null = null
   private prepMs = 0
   private lastNow: number | undefined
@@ -29,6 +32,7 @@ export class Session {
     this.me.inventory = { ...inventory }
     this.clock = new BattleClock(config.tickMs)
     this.ready = this.game.players.map(() => false)
+    this.avatar = { ...getMap(this.game.config.rooms).spawn }
   }
 
   get me() {
@@ -38,33 +42,69 @@ export class Session {
   // 当前角色站着且还没人入住的空房；只有站在房里才能上床。
   get insideRoom(): string | null {
     if (this.stage !== 'select' || this.me.room) return null
-    const i = roomIndexAt(this.game.config.roomIds, this.avatar.x, this.avatar.y)
-    if (i == null) return null
-    const id = this.game.config.roomIds[i]
-    return this.game.players.some((p) => p.room === id) ? null : id
+    const map = getMap(this.game.config.rooms)
+    const room = insideRoomAt(map, this.avatar.x, this.avatar.y)
+    if (!room) return null
+    return this.game.players.some((p) => p.room === room.id) ? null : room.id
   }
 
   readyUp() {
     if (this.stage === 'prepare') this.ready[0] = true
   }
 
+  private occupied = (id: string) => this.game.players.some((p) => p.room === id)
+
   move(vx: number, vy: number, ms: number) {
-    const { config, players } = this.game
+    const { config } = this.game
     if (this.game.paused || this.game.result || this.stage !== 'select' || this.me.room) return
-    this.avatar = stepAvatar(config.roomIds, this.avatar, vx, vy, ms, (i) =>
-      players.some((p) => p.room === config.roomIds[i]),
-    )
+    this.auto = null
+    this.autoRoom = null
+    this.avatar = stepAvatar(getMap(config.rooms), this.avatar, vx, vy, ms, this.occupied)
+  }
+
+  // 点击空房：沿走廊自动走到房间中心。已占用/不存在的房间返回原因。
+  walkTo(id: string) {
+    const { config } = this.game
+    if (this.game.paused || this.game.result) return '对局已暂停或结束'
+    if (this.stage !== 'select' || this.me.room) return ''
+    const map = getMap(config.rooms)
+    const room = map.rooms.find((r) => r.id === id)
+    if (!room) return '房间不存在'
+    if (this.occupied(id)) return '房间已被占用'
+    const path = findPath(map, this.avatar, centerOf(room), this.occupied)
+    if (!path.length) return '走不到这间房'
+    this.auto = path
+    this.autoRoom = id
+    return ''
+  }
+
+  // 自动寻路前进一帧；到达房间中心后停住，等待玩家点「上床并锁门」。
+  // 半路被 AI 抢先入住时立刻停下并返回提示，由界面告知玩家重新选房。
+  stepAuto(ms: number): string {
+    if (!this.auto || this.game.paused || this.game.result || this.stage !== 'select' || this.me.room) return ''
+    if (this.autoRoom && this.occupied(this.autoRoom)) {
+      this.auto = null
+      this.autoRoom = null
+      return this.autoRoom + ' 已被队友抢先入住，请另选一间空房'
+    }
+    const { pos, done } = advancePath(this.auto, this.avatar, ms)
+    this.avatar = pos
+    if (done) {
+      this.auto = null
+      this.autoRoom = null
+    }
+    return ''
   }
 
   // 在空房上床：占房并自动锁门，之后才能建造。必须先让角色走进这间房。
   enter(id: string) {
-    const { config } = this.game
     if (this.game.paused || this.game.result) return '对局已暂停或结束'
     if (this.stage === 'prepare') return '还在准备阶段'
     if (!this.me.room) {
-      const i = roomIndexAt(config.roomIds, this.avatar.x, this.avatar.y)
-      if (i == null || config.roomIds[i] !== id) return '请先走进空房再上床'
-    }
+      if (this.insideRoom !== id) return '请先走进空房再上床'
+    } else if (this.me.room !== id) return '已上床'
+    this.auto = null
+    this.autoRoom = null
     return chooseRoom(this.game, id)
   }
 

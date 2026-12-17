@@ -62,6 +62,7 @@ export interface Ghost {
   lastHealMs: number
   nextThinkMs: number
   slowDelayMs: number
+  home: number // 出生点下标 0..3：北、东、南、西
   barbAtMs: number
   x: number
   y: number

@@ -93,8 +93,8 @@
   will-change: transform;
   background-color: #0e2738;
   background-image:
-    repeating-linear-gradient(0deg, #081b29 0 2px, transparent 2px 48px),
-    repeating-linear-gradient(90deg, #081b29 0 2px, transparent 2px 48px),
+    repeating-linear-gradient(0deg, #081b29 0 2px, transparent 2px var(--tile, 48px)),
+    repeating-linear-gradient(90deg, #081b29 0 2px, transparent 2px var(--tile, 48px)),
     repeating-linear-gradient(45deg, #123143 0 2px, transparent 2px 16px);
   box-shadow: inset 0 0 80px 20px #020b14;
   cursor: grab;
@@ -106,7 +106,7 @@
   position: absolute;
   z-index: 1;
   box-sizing: border-box;
-  padding: 7px 8px 9px;
+  padding: 0;
   background: radial-gradient(ellipse at 54% 0%, #467389, #114151 56%, #0c2537);
   box-shadow:
     0 0 0 4px #35586c,
@@ -144,6 +144,7 @@
   grid-template-columns: repeat(4, 1fr);
   grid-template-rows: repeat(4, 1fr);
   gap: 1.5px;
+  padding: 2px;
   width: 100%;
   height: 100%;
   position: relative;
@@ -221,17 +222,19 @@
 .roomBadge {
   position: absolute;
   z-index: 6;
-  top: -25px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: 3px;
+  left: 3px;
+  max-width: calc(100% - 6px);
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.66rem;
+  font-size: 0.64rem;
   font-weight: bold;
   color: #eafcff;
   background: #071b2de6;
   border: 1px solid #456981;
-  border-radius: 9px;
-  padding: 1px 8px;
+  border-radius: 6px;
+  padding: 1px 5px;
   pointer-events: none;
 }
 .mapRoom.mine .roomBadge {
@@ -245,7 +248,7 @@
   position: absolute;
   z-index: 5;
   left: 50%;
-  bottom: -30px;
+  bottom: -34px;
   transform: translateX(-50%);
   width: 44px;
   height: 50px;
@@ -286,6 +289,14 @@
   bottom: -8px;
   height: 4px;
   border-width: 1px;
+}
+.mapGate.top {
+  top: -34px;
+  bottom: auto;
+}
+.mapGate.bottom {
+  top: auto;
+  bottom: -34px;
 }
 .mapGate.selected {
   outline: 2px solid #6ffff0;
@@ -369,12 +380,11 @@
   padding: 4px 12px;
 }
 .stick {
-  position: absolute;
+  position: relative;
   z-index: 12;
-  left: 16px;
-  bottom: 16px;
-  width: 94px;
-  height: 94px;
+  flex: none;
+  width: 86px;
+  height: 86px;
   border-radius: 50%;
   border: 2px solid #4b7f92;
   background: radial-gradient(#1d4a5bcc, #0a2233dd);
@@ -386,8 +396,8 @@
   touch-action: none;
 }
 .stick i {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
   border: 2px solid #b8fff1;
   background: radial-gradient(#8ffbe6, #1f8f88);
@@ -438,14 +448,160 @@
     max-width: 96%;
   }
   .stick {
-    width: 84px;
-    height: 84px;
-    left: 12px;
-    bottom: 12px;
+    width: 82px;
+    height: 82px;
   }
-  .lie {
-    right: 10px;
-    bottom: 16px;
-    padding: 10px 14px;
-  }
+}
+
+/* 选房总览：整栋楼缩放后在视口内一次看全，空房整间可点。 */
+.mapRoom.overview {
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: default;
+  background: radial-gradient(ellipse at 54% 0%, #3f6b80, #114151 60%, #0c2537);
+  box-shadow:
+    0 0 0 2px #35586c,
+    0 0 0 4px #081624,
+    0 0 10px 3px #020d17,
+    inset 0 0 10px #020b13;
+}
+.mapRoom:not(.overview) .roomBadge {
+  top: auto;
+  bottom: -23px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: none;
+  overflow: visible;
+  white-space: nowrap;
+  font-size: 0.62rem;
+  border-radius: 8px;
+  padding: 1px 7px;
+}
+/* 标签放在没有房门的一侧：第 1 行（门朝下）放房内左上角的墙体空格，第 2 行放下方墙缝，
+   第 3 行放上方墙缝，第 4 行（门朝上）放上方左侧墙缝，都不压住可点格子和门按钮。 */
+.mapRoom:not(.overview).row-0 .roomBadge {
+  top: 3px;
+  bottom: auto;
+  left: 3px;
+  transform: none;
+}
+.mapRoom:not(.overview).row-1 .roomBadge {
+  top: auto;
+  bottom: -23px;
+}
+.mapRoom:not(.overview).row-2 .roomBadge {
+  top: -23px;
+  bottom: auto;
+}
+.mapRoom:not(.overview).row-3 .roomBadge {
+  top: -23px;
+  bottom: auto;
+  left: 3px;
+  transform: none;
+}
+.mapRoom.overview .roomBadge {
+  top: 1px;
+  left: 1px;
+  max-width: calc(100% - 2px);
+  font-size: 9px;
+  line-height: 1.35;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+.mapRoom.overview.mine {
+  box-shadow:
+    0 0 0 2px #4de8c8,
+    0 0 0 4px #082e33,
+    0 0 12px 4px #2ee0c066,
+    inset 0 0 10px #020b13;
+}
+.mapPick {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 8px 2px 2px;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  color: #d7eef4;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.mapPick:hover,
+.mapPick:focus-visible {
+  background: #1a4a5a99;
+  outline: 2px solid #6ffff0;
+  outline-offset: -2px;
+}
+.pickBed {
+  position: relative;
+  display: block;
+  width: 58%;
+  height: 58%;
+  min-height: 0;
+  pointer-events: none;
+}
+.pickBed svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 1px #000a);
+}
+.mapPick small {
+  font-size: 9px;
+  line-height: 1.2;
+  color: #9fc7d2;
+  pointer-events: none;
+}
+.roomSleeper {
+  position: absolute;
+  inset: 14% 16% 12%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.roomSleeper svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 2px #000a);
+}
+.mapVoid {
+  background: #06131f;
+  box-shadow: inset 0 0 6px #020a12;
+  pointer-events: none;
+}
+.worldView.overview .world {
+  cursor: default;
+}
+.bedBtn {
+  width: min(92%, 430px);
+  min-height: 46px;
+  font-size: 1.04rem;
+  letter-spacing: 0.06em;
+}
+.dock.locked {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 6px 4% calc(8px + env(safe-area-inset-bottom));
+  min-height: 92px;
+  height: auto;
+  text-align: left;
+}
+.dock.locked.hasBed {
+  justify-content: center;
+  min-height: 70px;
+}
+.dock.locked .dockHint {
+  flex: 1;
+  line-height: 1.4;
+  font-size: 0.82rem;
+}
+.dock.locked .dockHint b {
+  color: #9dffec;
 }

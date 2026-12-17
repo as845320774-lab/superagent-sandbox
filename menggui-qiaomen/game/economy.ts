@@ -1,4 +1,5 @@
 import type { Building, Command, Game, GameConfig, Kind, Level, Player, Quote } from './types'
+import { maxSlots, slotsOf } from './layout'
 
 function building(kind: Kind, level: number, now: number): Building {
   return { kind, level, cycleStartMs: now, lastShotMs: -1, lastYieldMs: -1 }
@@ -13,7 +14,7 @@ export function newPlayer(c: GameConfig): Player {
     power: c.initialPower,
     doorHp: c.buildings.door[0].hp,
     door: building('door', 1, 0),
-    slots: Array(c.columns * c.rows).fill(null),
+    slots: Array(maxSlots(c.rooms)).fill(null),
     repairEndMs: 0,
     cooldowns: {},
     inventory: {},
@@ -24,6 +25,8 @@ export function newPlayer(c: GameConfig): Player {
 export function moveIn(g: Game, p: Player, room: string) {
   p.room = room
   p.locked = true
+  // 每间房按原版房型有不同格数（15–26）：入住时分配该房自己的槽位，0 号格放床。
+  p.slots = Array(slotsOf(g.config.rooms, room)).fill(null)
   p.slots[0] = building('bed', 1, g.elapsedMs)
 }
 

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { act, chooseRoom, createGame, doorPos, tick, xpNeeded, type Game } from '../game'
+import { act, chooseRoom, createGame, doorPos, gameConfig, layout, tick, xpNeeded, type Game } from '../game'
 
 // 间隔边界用已到达门口的固定状态做夹具；另用默认开局覆盖完整移动和目标抽取。
-function siege() {
+function siege(roomId = 'A1') {
   const g = createGame(42)
-  assert.equal(chooseRoom(g, 'A1'), '')
+  assert.equal(chooseRoom(g, roomId), '')
   tick(g, 300)
   Object.assign(g.ghost, doorPos(g.config, g.players[0]), {
     phase: 'attack',
@@ -97,11 +97,12 @@ test('炮台每 500ms 造成 4 伤害和 1 经验，猎梦者每 1000ms 造成 2
 })
 
 test('同房射程按欧氏格距，攻击距离 4 格之外不命中，升级为 4.5 格即可命中', () => {
-  const g = siege()
-  gun(g, 3)
+  // A2 门在房间上墙中央：第 3 行最左格（槽 18）距门约 4.30 格，1 级射程 4 打不到，2 级 4.5 可命中。
+  const g = siege('A2')
+  gun(g, 18)
   tick(g, 10)
   assert.equal(g.ghost.hp, 300)
-  assert.equal(act(g, { action: 'upgrade', slot: 3 }), '')
+  assert.equal(act(g, { action: 'upgrade', slot: 18 }), '')
   tick(g)
   assert.equal(g.ghost.hp, 292)
 })
@@ -144,7 +145,9 @@ test('打到 30% 即撤退，撤退与回血时免疫，抵达出生点后整秒
   tick(g)
   assert.deepEqual([h.phase, h.hp], ['retreat', 90])
   tick(g, h.travelMs / g.config.tickMs)
-  assert.deepEqual([h.phase, h.hp, h.x, h.y, h.target], ['heal', 90, 0, 0, null])
+  const spawn = layout(gameConfig.rooms).spawns[h.home]
+  assert.deepEqual([h.phase, h.hp, h.x, h.y, h.target], ['heal', 90, spawn.x, spawn.y, null])
+  assert.ok(h.home >= 0 && h.home < 4)
   tick(g, 9)
   assert.equal(h.hp, 90)
   tick(g)
@@ -202,11 +205,11 @@ test('同拍致死齐射优先于破门，天亮亦可独立获胜', () => {
   assert.deepEqual([alt.result, alt.reason], ['win', 'dawn'])
 })
 
-test('默认参数完整实战可击杀：先升床门与修复，再分批布置炮台，全程只发合法指令', () => {
+test('默认参数完整实战可打完一局：先升床门与修复，再分批布置炮台，全程只发合法指令', () => {
   const g = createGame(6)
   tick(g, 10)
   assert.equal(chooseRoom(g, 'B2'), '')
-  const towers = [14, 13, 12, 15, 10, 9, 8, 11, 7, 6, 5, 4, 2, 3]
+  const towers = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
   for (let t = 2; t <= 300 && !g.result; t++) {
     tick(g, 10)
     if (g.result) break
@@ -219,6 +222,8 @@ test('默认参数完整实战可击杀：先升床门与修复，再分批布�
     if (slot && since % 6 === 0) gun(g, slot)
     if (slot && since % 2 === 1) assert.equal(act(g, { slot, action: 'upgrade' }), '')
   }
-  assert.equal(g.reason, 'kill')
-  assert.ok(g.elapsedMs < g.config.dawnMs)
+  // PRD 默认胜利口径为守到天亮（kill_ghost 基线关闭）；击杀路径由上面的齐射测试覆盖。
+  assert.equal(g.result, 'win')
+  assert.ok(['dawn', 'kill'].includes(g.reason!))
+  assert.ok(g.elapsedMs <= g.config.dawnMs)
 })

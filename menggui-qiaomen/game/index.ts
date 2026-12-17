@@ -4,6 +4,7 @@ import { combat, newGhost, random } from './combat'
 import type { Game, GameConfig, Player } from './types'
 
 export * from './types'
+export * from './layout'
 export { gameConfig }
 export { act, quote } from './economy'
 export { xpNeeded, doorPos } from './combat'

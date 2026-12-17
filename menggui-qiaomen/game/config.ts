@@ -1,5 +1,23 @@
 import data from './numbers.json'
 import type { Kind, Level } from './types'
+import type { RoomSpec } from './layout'
+
+export const roomSpecs: RoomSpec[] = [
+  // 列 A/B/C 从左到右，行 1–4 从上到下。1、3 行门朝下，2、4 行门朝上。
+  // 格数取自 PRD 表 3-5 的已知样本：A2=26、B3=25、A4=24、B1=22；C 列按原版整体偏小，其余房间格数在 15–26 区间内取值（U-CORE-10 待逐房复核）。
+  { id: 'A1', col: 0, row: 0, door: 'bottom', cols: 6, rows: 4, skip: [0, 1, 4, 5] },
+  { id: 'A2', col: 0, row: 1, door: 'top', cols: 6, rows: 5, skip: [26, 27, 28, 29] },
+  { id: 'A3', col: 0, row: 2, door: 'bottom', cols: 6, rows: 4, skip: [0, 1, 4, 5] },
+  { id: 'A4', col: 0, row: 3, door: 'top', cols: 6, rows: 4, skip: [] },
+  { id: 'B1', col: 1, row: 0, door: 'bottom', cols: 5, rows: 5, skip: [0, 1, 4] },
+  { id: 'B2', col: 1, row: 1, door: 'top', cols: 5, rows: 4, skip: [] },
+  { id: 'B3', col: 1, row: 2, door: 'bottom', cols: 5, rows: 5, skip: [] },
+  { id: 'B4', col: 1, row: 3, door: 'top', cols: 5, rows: 4, skip: [19] },
+  { id: 'C1', col: 2, row: 0, door: 'bottom', cols: 4, rows: 4, skip: [0] },
+  { id: 'C2', col: 2, row: 1, door: 'top', cols: 4, rows: 4, skip: [] },
+  { id: 'C3', col: 2, row: 2, door: 'bottom', cols: 4, rows: 4, skip: [0] },
+  { id: 'C4', col: 2, row: 3, door: 'top', cols: 4, rows: 4, skip: [] },
+]
 
 // 数值来自 scripts/extract-game.mjs 对 full_numbers.json 的投影。
 // 以下为 PRD 章节补充的规则与 U 项选择，详见 docs/engine.md。
@@ -14,10 +32,8 @@ export const gameConfig = {
   initialGold: 0,
   initialPower: 0,
   autoAssignOnTimeout: false,
-  roomIds: ['A', 'B', 'C'].flatMap((c) => [1, 2, 3, 4].map((i) => c + i)),
-  columns: 4,
-  rows: 4,
-  roomSpacing: 2,
+  rooms: roomSpecs,
+  roomIds: roomSpecs.map((r) => r.id),
   crossRoom: false,
   repairMs: 3000, // FR-IN-19，U：每次恢复 1/5
   repairFraction: 0.2,

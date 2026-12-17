@@ -35,7 +35,7 @@ try {
     await real.getByText('准备阶段', { exact: true }).waitFor()
     const before = Date.now()
     await click('准备')
-    await real.getByText('倒计时结束前：移动角色进入空房，上床并锁门', { exact: true }).waitFor({ timeout: 10000 })
+    await real.getByText('点空房自动前往，或用左下摇杆移动；进房后点「上床并锁门」', { exact: true }).waitFor({ timeout: 10000 })
     await real.getByText('被猎梦者袭击', { exact: true }).waitFor({ timeout: 45000 })
     const elapsed = (Date.now() - before) / 1000
     assert.ok(elapsed >= 33.5 && elapsed < 45)
@@ -94,19 +94,27 @@ try {
     await p.waitForTimeout(300)
     await p.screenshot({ path: '.qa/' + name + '.png' })
   }
-  const MAP = '倒计时结束前：移动角色进入空房，上床并锁门'
-  const hold = async (key, ms) => {
-    await p.keyboard.down(key)
-    for (let t = 0; t < ms; t += 25) await step(25)
-    await p.keyboard.up(key)
+  const MAP = '点空房自动前往，或用左下摇杆移动；进房后点「上床并锁门」'
+  // 点空房自动沿走廊走进房间；若半路被 AI 抢先入住，就换一间空房再点。
+  const enterRoom = async () => {
+    await step(0) // 让选房总览按当前视口完成一次布局
+    for (let round = 0; round < 5; round++) {
+      const pick = p.locator('.mapPick').first()
+      await pick.waitFor()
+      await pick.click()
+      for (let i = 0; i < 40; i++) {
+        await step(100)
+        if (await btn('上床并锁门').count()) return
+      }
+    }
+    throw new Error('未能进入空房')
   }
-  // 从出生点沿走廊走到 B2 门口再进房（下 → 左 → 上）。
-  const intoB2 = async () => {
-    await hold('ArrowDown', 480)
-    await hold('ArrowLeft', 545)
-    await hold('ArrowUp', 500)
-    await step(25)
+  const lockIn = async () => {
+    await enterRoom()
+    await click('上床并锁门')
+    await step(0)
   }
+  const emptyTile = () => p.locator('.mapRoom.mine .mapTile').filter({ has: p.locator('.plus') }).first()
   const start = async (seed = 6) => {
     await p.evaluate((v) => {
       window.seed = v
@@ -174,8 +182,7 @@ try {
   console.log('PASS 商店扣款/不足、模拟支付确认/取消、流水、皮肤与设置跨刷新')
   await p.setViewportSize({ width: 360, height: 640 })
   await start()
-  await intoB2()
-  await click('上床并锁门')
+  await lockIn()
   await step(1000)
   await click('床')
   assert.ok(await btn('升级').isDisabled())
@@ -186,7 +193,7 @@ try {
   await click('门')
   await click('升级')
   await step(8000)
-  await click('空地 14')
+  await emptyTile().click()
   await click('建造')
   await btn('炮台 笤帚炮台 1级').waitFor()
   await step(5000)
@@ -204,11 +211,11 @@ try {
   await click('拆除')
   await txt('按当前等级价格折半返还')
   await click('确认拆除')
-  await btn('空地 14').waitFor()
+  await emptyTile().waitFor()
   await click('返回 / 暂停')
   await click('返回主界面')
   assert.equal((await saved()).profile.stats.games, 0)
-  console.log('PASS 360x640 准备→进房锁门→升床/门→建炮→暂停冻结→看队友→拆除→退出')
+  console.log('PASS 360x640 点空房自动进房→锁门→升床/门→建炮→暂停冻结→看队友→拆除→退出')
   await p.setViewportSize({ width: 1280, height: 800 })
   await snap('desktop')
   await start()
@@ -223,8 +230,7 @@ try {
   await p.reload()
   await p.setViewportSize({ width: 390, height: 844 })
   await start(4)
-  await intoB2()
-  await click('上床并锁门')
+  await lockIn()
   await step(1000)
   await click('床')
   assert.ok(await btn('升级').isDisabled())
@@ -234,7 +240,7 @@ try {
   await click('游戏机')
   await click('建造')
   await step(130000)
-  await click('空地 8')
+  await emptyTile().click()
   await click('倒刺')
   await txt('需在主界面商店购买倒刺蓝图')
   await click('维修台')
@@ -275,14 +281,14 @@ try {
   await p.keyboard.press('Enter')
   await step(5000)
   await txt(MAP)
-  await intoB2()
+  await enterRoom()
   await btn('上床并锁门').focus()
   await p.keyboard.press('Enter')
-  await btn('空地 1').waitFor()
+  await emptyTile().waitFor()
   await p.keyboard.press('Escape')
   await btn('继续游戏').waitFor()
   await click('返回主界面')
-  console.log('PASS 1080x1920 键盘开局、准备、走路进房锁门、暂停和退出')
+  console.log('PASS 1080x1920 键盘开局、准备、点空房进房锁门、暂停和退出')
   assert.deepEqual(errors, [])
   console.log('PASS 390x844 断网重载→300秒天亮胜利→本地结算+19→恢复自动补传→榜单，无页面异常')
 } finally {

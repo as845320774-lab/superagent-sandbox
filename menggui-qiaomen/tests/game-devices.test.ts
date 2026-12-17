@@ -165,9 +165,8 @@ test('完整路径：胜局入账后买蓝图，下一局自然发育产电放�
   s.readyUp()
   for (let t = 0; t <= 4000; t += 1000) s.advance(t)
   s.advance(5000)
-  s.move(0, 1, 500)
-  s.move(-1, 0, 500)
-  s.move(0, -1, 500)
+  assert.equal(s.walkTo('B2'), '')
+  while (s.auto) s.stepAuto(50)
   assert.equal(s.enter('B2'), '')
   const order = (cmd: Command) => {
     s.open(cmd.slot, cmd.kind)

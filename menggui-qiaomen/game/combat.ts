@@ -1,4 +1,5 @@
 import type { Game, GameConfig, Ghost, Player } from './types'
+import { ghostRoute, layout, pathLength, pointOnPath, type Point } from './layout'
 
 // Mulberry32，房间分配、目标和换目标决策共用种子，便于按输入复现。
 export function random(g: Game): number {
@@ -9,17 +10,32 @@ export function random(g: Game): number {
   return ((x ^ (x >>> 14)) >>> 0) / 4294967296
 }
 
-// 坐标单位为第 8 章的格。A/B/C 各一行，每行四间。
+// 门在宿舍楼平面图上的坐标（格）。阵容与位置来自 game/layout.ts：3 列 × 4 行，门开向上/下走廊。
 export function doorPos(c: GameConfig, p: Player) {
-  const i = c.roomIds.indexOf(p.room!)
-  return {
-    x: ((i % 4) - 1.5) * (c.columns + c.roomSpacing),
-    y: (Math.floor(i / 4) - 1) * (c.rows + c.roomSpacing),
-  }
+  const room = layout(c.rooms).rooms.find((r) => r.id === p.room)
+  return room ? { x: room.doorX, y: room.doorY } : { ...layout(c.rooms).spawn }
+}
+
+// 房间内第 slot 格的中心坐标（格），用于炮台射程判定。
+export function slotPos(c: GameConfig, roomId: string, slot: number): Point {
+  const room = layout(c.rooms).rooms.find((r) => r.id === roomId)
+  const cell = room?.cells[slot]
+  if (!room || !cell) return { x: 0, y: 0 }
+  return { x: room.x + cell.col + 0.5, y: room.y + cell.row + 0.5 }
+}
+
+// 猎梦者沿走廊走到目标房门前的折线。
+function routeOf(g: Game, phase: 'approach' | 'retreat'): Point[] {
+  const h = g.ghost
+  const target = h.target != null ? g.players[h.target] : null
+  if (!target?.room) return [{ x: h.x, y: h.y }]
+  const home = layout(g.config.rooms).spawns[h.home] ?? layout(g.config.rooms).spawn
+  return ghostRoute(g.config.rooms, { x: h.x, y: h.y }, target.room, phase, home)
 }
 
 export function newGhost(c: GameConfig): Ghost {
   const hp = c.ghostLevels[0].hp
+  const spawn = layout(c.rooms).spawns[0]
   return {
     phase: 'waiting',
     target: null,
@@ -35,9 +51,10 @@ export function newGhost(c: GameConfig): Ghost {
     lastHealMs: -1,
     nextThinkMs: 0,
     slowDelayMs: 0,
+    home: 0,
     barbAtMs: -1,
-    x: 0,
-    y: 0,
+    x: spawn.x,
+    y: spawn.y,
   }
 }
 
@@ -59,13 +76,6 @@ function gain(g: Game, amount: number) {
   if (c.fillHpOnLevelUp) h.hp = h.maxHp
 }
 
-const spawn = { x: 0, y: 0 }
-
-function destination(g: Game) {
-  const h = g.ghost
-  return h.phase === 'approach' && h.target !== null ? doorPos(g.config, g.players[h.target]) : spawn
-}
-
 function startTravel(g: Game, phase: 'retreat' | 'approach') {
   const h = g.ghost
   if (phase === 'approach') {
@@ -75,10 +85,14 @@ function startTravel(g: Game, phase: 'retreat' | 'approach') {
   }
   h.slowDelayMs = 0
   h.barbAtMs = -1
+  // 首次出没时在四个出生点里随机选一个；之后回血、换目标都从同一个出生点出发。
+  if (phase === 'approach' && h.phase === 'waiting') h.home = Math.floor(random(g) * layout(g.config.rooms).spawns.length)
   h.phase = phase
   h.phaseStartMs = g.elapsedMs
-  const point = destination(g)
-  const steps = Math.ceil((Math.hypot(point.x - h.x, point.y - h.y) * 1000) / g.config.speed / g.config.tickMs)
+  const path = routeOf(g, phase)
+  h.x = path[0].x
+  h.y = path[0].y
+  const steps = Math.ceil((pathLength(path) * 1000) / g.config.speed / g.config.tickMs)
   h.travelMs = Math.max(1, steps) * g.config.tickMs
 }
 
@@ -87,13 +101,15 @@ function thinkMs(g: Game) {
   return g.ghost.level >= c.rethinkAfterLevel ? c.lateRethinkMs : c.rethinkMs
 }
 
+// 沿走廊折线匀速前进；到达门前才开始挠门，撤退时原路返回出生点。
 function move(g: Game) {
   const h = g.ghost
-  const point = destination(g)
-  const left = (h.phaseStartMs + h.travelMs - g.elapsedMs) / g.config.tickMs
-  h.x += (point.x - h.x) / (left + 1)
-  h.y += (point.y - h.y) / (left + 1)
-  if (left > 0) return
+  const path = routeOf(g, h.phase === 'retreat' ? 'retreat' : 'approach')
+  const t = Math.min(1, Math.max(0, (g.elapsedMs - h.phaseStartMs) / Math.max(1, h.travelMs)))
+  const at = pointOnPath(path, t * pathLength(path))
+  h.x = at.x
+  h.y = at.y
+  if (t < 1) return
   h.phaseStartMs = g.elapsedMs
   if (h.phase === 'retreat') {
     h.phase = 'heal'
@@ -158,13 +174,13 @@ function volley(g: Game) {
     damage = 0
   for (const p of g.players) {
     if (!p.alive || !p.room || (!c.crossRoom && p !== g.players[h.target!])) continue
-    const door = doorPos(c, p)
     const earn = p.slots.some((b) => b?.kind === 'smoney')
     for (const [i, b] of p.slots.entries()) {
       if (b?.kind !== 'at' || now - b.cycleStartMs < c.shotMs || now - b.lastShotMs < c.shotMs) continue
       const level = c.buildings.at[b.level - 1]
-      const dx = door.x + (i % c.columns) - (c.columns - 1) / 2 - h.x
-      const dy = door.y + Math.floor(i / c.columns) - c.rows - h.y
+      const tower = slotPos(c, p.room, i)
+      const dx = tower.x - h.x
+      const dy = tower.y - h.y
       if (dx * dx + dy * dy > level.range ** 2) continue
       b.lastShotMs = now
       shots++
