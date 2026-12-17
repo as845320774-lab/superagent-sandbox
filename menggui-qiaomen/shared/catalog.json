@@ -1,0 +1,279 @@
+{
+  "characters": [
+    {
+      "id": "sunxiaomei",
+      "name": "孙小美",
+      "skins": [
+        {
+          "name": "经典",
+          "price": 0
+        },
+        {
+          "name": "小狸",
+          "price": 30
+        },
+        {
+          "name": "异域风情",
+          "price": 45
+        },
+        {
+          "name": "香菱",
+          "price": 50
+        },
+        {
+          "name": "冰雪",
+          "price": 99
+        },
+        {
+          "name": "春节限定",
+          "price": 99
+        },
+        {
+          "name": "京剧",
+          "price": 99
+        }
+      ]
+    },
+    {
+      "id": "wangxiaoming",
+      "name": "王小明",
+      "skins": [
+        {
+          "name": "经典",
+          "price": 0
+        },
+        {
+          "name": "篮球小子",
+          "price": 40
+        },
+        {
+          "name": "足球小子",
+          "price": 45
+        },
+        {
+          "name": "秦钟",
+          "price": 50
+        },
+        {
+          "name": "冰雪",
+          "price": 99
+        },
+        {
+          "name": "春节限定",
+          "price": 99
+        },
+        {
+          "name": "京剧",
+          "price": 99
+        }
+      ]
+    },
+    {
+      "id": "liujisheng",
+      "name": "刘级生",
+      "skins": [
+        {
+          "name": "经典",
+          "price": 0
+        },
+        {
+          "name": "圣诞老人",
+          "price": 12
+        },
+        {
+          "name": "乒乓高手",
+          "price": 50
+        },
+        {
+          "name": "锦衣卫",
+          "price": 70
+        },
+        {
+          "name": "冰雪",
+          "price": 99
+        },
+        {
+          "name": "春节限定",
+          "price": 99
+        },
+        {
+          "name": "京剧",
+          "price": 99
+        }
+      ]
+    },
+    {
+      "id": "lixiaodai",
+      "name": "李小呆",
+      "skins": [
+        {
+          "name": "经典",
+          "price": 0
+        },
+        {
+          "name": "蹙蛾眉",
+          "price": 24
+        },
+        {
+          "name": "跳绳大腕",
+          "price": 46
+        },
+        {
+          "name": "隐士",
+          "price": 66
+        },
+        {
+          "name": "冰雪",
+          "price": 99
+        },
+        {
+          "name": "春节限定",
+          "price": 99
+        },
+        {
+          "name": "京剧",
+          "price": 99
+        }
+      ]
+    },
+    {
+      "id": "wangxiaohua",
+      "name": "王小花",
+      "skins": [
+        {
+          "name": "经典",
+          "price": 0
+        },
+        {
+          "name": "大棉袄",
+          "price": 30
+        },
+        {
+          "name": "毽子妹妹",
+          "price": 60
+        },
+        {
+          "name": "刘姥姥",
+          "price": 55
+        },
+        {
+          "name": "冰雪",
+          "price": 99
+        },
+        {
+          "name": "春节限定",
+          "price": 99
+        },
+        {
+          "name": "京剧",
+          "price": 99
+        }
+      ]
+    },
+    {
+      "id": "guolaosi",
+      "name": "郭老思",
+      "skins": [
+        {
+          "name": "经典",
+          "price": 0
+        },
+        {
+          "name": "功夫",
+          "price": 15
+        },
+        {
+          "name": "环卫工人",
+          "price": 40
+        },
+        {
+          "name": "杨贵妃",
+          "price": 99
+        },
+        {
+          "name": "冰雪",
+          "price": 99
+        },
+        {
+          "name": "春节限定",
+          "price": 99
+        },
+        {
+          "name": "京剧",
+          "price": 99
+        }
+      ]
+    }
+  ],
+  "modes": [
+    {
+      "name": "经典地图",
+      "open": true
+    },
+    {
+      "name": "爬塔",
+      "open": false
+    },
+    {
+      "name": "猎梦者",
+      "open": false
+    },
+    {
+      "name": "双人",
+      "open": false
+    },
+    {
+      "name": "孙小美不能死",
+      "open": false
+    },
+    {
+      "name": "伥鬼与天使",
+      "open": false
+    },
+    {
+      "name": "剧情模式",
+      "open": false
+    },
+    {
+      "name": "七怪夜谈",
+      "open": false
+    },
+    {
+      "name": "森林有鬼",
+      "open": false
+    }
+  ],
+  "economy": {
+    "base": 10,
+    "bonusStartSec": 210,
+    "bonusCapSec": 330,
+    "bonusMax": 10,
+    "initialSkinFragments": 99
+  },
+  "shop": [
+    {
+      "id": "repair",
+      "name": "维修台",
+      "price": 10,
+      "cap": 1
+    },
+    {
+      "id": "smoney",
+      "name": "取款机",
+      "price": 10,
+      "cap": 1
+    },
+    {
+      "id": "ice",
+      "name": "冰箱",
+      "price": 30,
+      "cap": 1
+    },
+    {
+      "id": "barb",
+      "name": "倒刺",
+      "price": 50,
+      "cap": 1
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "buildings": {
+    "bed": [
+      {"level":1,"name":"发霉小床","gold":0,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":1,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":2,"name":"湿冷小床","gold":25,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":2,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":3,"name":"破旧小床","gold":50,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":4,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"door_2","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":4,"name":"简陋的床","gold":100,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":8,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":5,"name":"标准床铺","gold":200,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":16,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"door_5","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":6,"name":"温暖床铺","gold":400,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":32,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":7,"name":"精装床铺","gold":800,"power":16,"hp":0,"attack":0,"range":0,"goldPerSec":65,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"door_8","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":8,"name":"标准大床","gold":1600,"power":32,"hp":0,"attack":0,"range":0,"goldPerSec":128,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"door_10","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":9,"name":"豪华大床","gold":3200,"power":65,"hp":0,"attack":0,"range":0,"goldPerSec":256,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"door_11","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":10,"name":"多功能大床","gold":6400,"power":128,"hp":0,"attack":0,"range":0,"goldPerSec":512,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"door_12","dismantle":false,"cap":1,"cooldownMs":0}
+    ],
+    "door": [
+      {"level":1,"name":"铁门1","gold":0,"power":0,"hp":50,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":2,"name":"铁门2","gold":16,"power":0,"hp":80,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":3,"name":"铁门3","gold":32,"power":0,"hp":160,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":4,"name":"铁门4","gold":65,"power":0,"hp":200,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":5,"name":"铁门5","gold":128,"power":0,"hp":250,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":6,"name":"钢门1","gold":256,"power":0,"hp":320,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":7,"name":"钢门2","gold":512,"power":16,"hp":640,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":8,"name":"钢门3","gold":1024,"power":32,"hp":1280,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":9,"name":"钢门4","gold":2048,"power":65,"hp":2560,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":10,"name":"钢门5","gold":4096,"power":128,"hp":5120,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":11,"name":"振金门1","gold":8192,"power":256,"hp":10240,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":12,"name":"振金门2","gold":16384,"power":512,"hp":20480,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0},
+      {"level":13,"name":"振金门3","gold":32768,"power":1024,"hp":40960,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":0,"prereq":"","dismantle":false,"cap":1,"cooldownMs":0}
+    ],
+    "at": [
+      {"level":1,"name":"笤帚炮台","gold":8,"power":0,"hp":0,"attack":4,"range":4,"goldPerSec":0,"powerPerSec":0,"refundGold":4,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":2,"name":"铲铲炮台","gold":16,"power":0,"hp":0,"attack":8,"range":4.5,"goldPerSec":0,"powerPerSec":0,"refundGold":8,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":3,"name":"鱼叉炮台","gold":32,"power":0,"hp":0,"attack":16,"range":5,"goldPerSec":0,"powerPerSec":0,"refundGold":16,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":4,"name":"喷射水枪","gold":65,"power":0,"hp":0,"attack":32,"range":5.5,"goldPerSec":0,"powerPerSec":0,"refundGold":32,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":5,"name":"高压水枪","gold":256,"power":0,"hp":0,"attack":65,"range":6,"goldPerSec":0,"powerPerSec":0,"refundGold":128,"refundPower":0,"prereq":"game_1","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":6,"name":"气泡发射器","gold":512,"power":0,"hp":0,"attack":128,"range":6.5,"goldPerSec":0,"powerPerSec":0,"refundGold":256,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":7,"name":"魔力气泡机","gold":1024,"power":32,"hp":0,"attack":256,"range":7,"goldPerSec":0,"powerPerSec":0,"refundGold":512,"refundPower":16,"prereq":"game_2","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":8,"name":"驱魔气泡机","gold":2048,"power":65,"hp":0,"attack":512,"range":7.5,"goldPerSec":0,"powerPerSec":0,"refundGold":1024,"refundPower":32,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":9,"name":"初级激光器","gold":4096,"power":128,"hp":0,"attack":1024,"range":8,"goldPerSec":0,"powerPerSec":0,"refundGold":2048,"refundPower":65,"prereq":"game_3","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":10,"name":"恶魔激光器","gold":8192,"power":256,"hp":0,"attack":2048,"range":8.5,"goldPerSec":0,"powerPerSec":0,"refundGold":4096,"refundPower":128,"prereq":"game_4","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":11,"name":"圣光生成器","gold":16384,"power":512,"hp":0,"attack":4096,"range":9,"goldPerSec":0,"powerPerSec":0,"refundGold":8192,"refundPower":256,"prereq":"game_5","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":12,"name":"圣光发射器","gold":32768,"power":1024,"hp":0,"attack":8192,"range":9.5,"goldPerSec":0,"powerPerSec":0,"refundGold":16384,"refundPower":512,"prereq":"game_6","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":13,"name":"圣光炮台","gold":65536,"power":2048,"hp":0,"attack":16384,"range":10,"goldPerSec":0,"powerPerSec":0,"refundGold":32768,"refundPower":1024,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0}
+    ],
+    "game": [
+      {"level":1,"name":"发霉游戏机","gold":200,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0.5,"refundGold":100,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":2,"name":"破旧游戏机","gold":400,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":2,"refundGold":200,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":3,"name":"简陋游戏机","gold":800,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":4,"refundGold":400,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":4,"name":"古董游戏机","gold":1600,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":6,"refundGold":800,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":5,"name":"怀旧游戏机","gold":3200,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":8,"refundGold":1600,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":6,"name":"NSN游戏机","gold":6400,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":10,"refundGold":3200,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":7,"name":"GBG游戏机","gold":12800,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":15,"refundGold":6400,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":8,"name":"qs5游戏机","gold":25600,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":20,"refundGold":12800,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":9,"name":"红盒游戏机","gold":51200,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":25,"refundGold":25600,"refundPower":0,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":10,"name":"顶配游戏机","gold":102400,"power":0,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":30,"refundGold":51200,"refundPower":0,"prereq":"","dismantle":true,"cap":1,"cooldownMs":60000}
+    ],
+    "mine": [
+      {"level":1,"name":"铜矿","gold":0,"power":128,"hp":0,"attack":0,"range":0,"goldPerSec":8,"powerPerSec":0,"refundGold":0,"refundPower":65,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":2,"name":"银矿","gold":0,"power":1024,"hp":0,"attack":0,"range":0,"goldPerSec":32,"powerPerSec":0,"refundGold":0,"refundPower":512,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":3,"name":"金矿","gold":0,"power":2048,"hp":0,"attack":0,"range":0,"goldPerSec":128,"powerPerSec":0,"refundGold":0,"refundPower":1024,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0},
+      {"level":4,"name":"钻石矿","gold":0,"power":4096,"hp":0,"attack":0,"range":0,"goldPerSec":512,"powerPerSec":0,"refundGold":0,"refundPower":2048,"prereq":"","dismantle":true,"cap":1,"cooldownMs":60000},
+      {"level":5,"name":"氪金矿","gold":0,"power":4096,"hp":0,"attack":0,"range":0,"goldPerSec":1024,"powerPerSec":0,"refundGold":0,"refundPower":2048,"prereq":"","dismantle":true,"cap":99,"cooldownMs":0}
+    ],
+    "repair": [
+      {"level":1,"name":"维修台","description":"每秒恢复门最大血量的 2%，可叠加","blueprint":true,"gold":0,"power":65,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":32,"prereq":"","dismantle":true,"cap":4,"cooldownMs":0}
+    ],
+    "smoney": [
+      {"level":1,"name":"取款机","description":"炮台命中赚取攻击力的 50% 金币，每次最多 128","blueprint":true,"gold":0,"power":32,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":16,"prereq":"","dismantle":true,"cap":1,"cooldownMs":0}
+    ],
+    "ice": [
+      {"level":1,"name":"冰箱","description":"猎梦者攻击本房时攻速降低 20%","blueprint":true,"gold":0,"power":256,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":128,"prereq":"","dismantle":true,"cap":1,"cooldownMs":0}
+    ],
+    "barb": [
+      {"level":1,"name":"倒刺","description":"门受击后每秒反伤猎梦者最大血量的 1%，有冰箱时提升 100%","blueprint":true,"gold":0,"power":512,"hp":0,"attack":0,"range":0,"goldPerSec":0,"powerPerSec":0,"refundGold":0,"refundPower":256,"prereq":"","dismantle":true,"cap":1,"cooldownMs":0}
+    ]
+  },
+  "levels": [
+    {"level":1,"hp":300,"attack":2,"tableHp":300,"tableAttack":2,"baseXp":30},
+    {"level":2,"hp":800,"attack":8,"tableHp":400,"tableAttack":4,"baseXp":50},
+    {"level":3,"hp":1600,"attack":16,"tableHp":800,"tableAttack":8,"baseXp":60},
+    {"level":4,"hp":3200,"attack":32,"tableHp":1600,"tableAttack":16,"baseXp":60},
+    {"level":5,"hp":6400,"attack":64,"tableHp":3200,"tableAttack":32,"baseXp":60},
+    {"level":6,"hp":12800,"attack":128,"tableHp":6400,"tableAttack":64,"baseXp":65},
+    {"level":7,"hp":12800,"attack":256,"tableHp":12800,"tableAttack":128,"baseXp":70},
+    {"level":8,"hp":51200,"attack":512,"tableHp":12800,"tableAttack":256,"baseXp":75},
+    {"level":9,"hp":51200,"attack":1024,"tableHp":51200,"tableAttack":512,"baseXp":80},
+    {"level":10,"hp":204800,"attack":2048,"tableHp":51200,"tableAttack":1024,"baseXp":85},
+    {"level":11,"hp":204800,"attack":4096,"tableHp":204800,"tableAttack":2048,"baseXp":90},
+    {"level":12,"hp":819200,"attack":8192,"tableHp":204800,"tableAttack":4096,"baseXp":95},
+    {"level":13,"hp":819200,"attack":16384,"tableHp":819200,"tableAttack":8192,"baseXp":0}
+  ],
+  "combat": {
+    "shotMs": 500,
+    "attackMs": 1000,
+    "speed": 4.5,
+    "fleeRatio": 0.3,
+    "healRatio": 0.1,
+    "xpPerHit": 1,
+    "killXp": [
+      5,
+      10,
+      13,
+      18,
+      30
+    ],
+    "furtherKillXp": 20,
+    "rethinkChance": 0.5
+  },
+  "devices": {
+    "healPct": 2,
+    "slowPct": 20,
+    "reflectPct": 1,
+    "iceBonusPct": 100,
+    "moneyFactor": 0.5,
+    "moneyCap": 128
+  }
+}
