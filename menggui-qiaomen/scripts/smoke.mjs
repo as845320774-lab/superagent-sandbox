@@ -30,6 +30,7 @@ try {
     const real = await browser.newPage({ viewport: { width: 390, height: 844 } })
     await real.goto(url)
     const click = (name) => real.getByRole('button', { name, exact: true }).click()
+    await click('同意') // 首次启动的隐私政策与服务协议
     await click('开始游戏')
     await click('经典地图 开始')
     await real.getByText('准备阶段', { exact: true }).waitFor()
@@ -130,6 +131,7 @@ try {
   }
   await p.goto(url)
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await btn('同意').click() // P-02 首次启动的隐私政策与服务协议
   await btn('开始游戏').waitFor()
   await snap('home390')
   await click('双人 开发中')

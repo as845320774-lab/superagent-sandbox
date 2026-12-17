@@ -479,3 +479,30 @@
     padding: 3% 1%;
   }
 }
+
+/* P-07：爬塔 26 级角标、经典卡片实测盘数/胜率、Buff 占位入口 */
+.maps section button .towerLevel {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  padding: 0 0.5em;
+  border-radius: 0.9em;
+  background: #ff9f43;
+  color: #3a1b00;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  box-shadow: 0 2px 0 #8a4b00;
+}
+.maps section button .mapStat {
+  font-size: 0.82rem;
+  color: #a8e8d8;
+  letter-spacing: 0.02em;
+}
+.maps .buffBtn {
+  display: block;
+  margin: 0 auto;
+  width: 46%;
+  color: #cfe6ee;
+  background: linear-gradient(#1a3f50, #0d2635);
+  border-color: #3a6f7e;
+}

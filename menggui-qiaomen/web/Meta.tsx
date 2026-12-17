@@ -331,6 +331,7 @@ const info: Record<string, string> = {
   隐私政策:
     '演示版说明，正式隐私政策待补充。本机存储随机设备编号、设置、对局及模拟购买记录。不会收集真实支付信息。清除浏览器站点数据会重置本地身份。',
   适龄提示: '含轻度惊悚的夜间追逐场景。未成年人请在监护人陪伴下体验，注意休息。',
+  添加桌面: '请使用浏览器菜单里的「添加到主屏幕」或「安装应用」，即可把《猛鬼敲门》放到桌面。',
 }
 export function Settings({ archive: a, back }: ScreenProps) {
   const [topic, setTopic] = useState('')

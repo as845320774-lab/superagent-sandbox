@@ -616,3 +616,71 @@ h1 span:nth-child(4) {
     --page: min(100vw, 360px);
   }
 }
+
+/* P-02 首次启动：隐私政策与服务协议 */
+.consent {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5% 5%;
+  background: radial-gradient(ellipse at 50% 20%, #14384a, #050d18 92%);
+  overflow: auto;
+}
+.consentCard {
+  width: min(100%, 460px);
+  padding: 20px 18px 18px;
+  border-radius: 16px;
+  border: 2px solid #6793ab;
+  background: linear-gradient(#1d3d53, #0c2233);
+  box-shadow: 0 10px 30px #010b16;
+  font-size: 0.92rem;
+  line-height: 1.65;
+}
+.consentCard h1 {
+  position: static;
+  transform: none;
+  white-space: normal;
+  filter: none;
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 1.18rem;
+  color: #eafcff;
+  letter-spacing: 0.02em;
+}
+.consentCard p {
+  margin: 0.5em 0;
+  color: #d5e8f0;
+}
+.consentCard ul {
+  margin: 0.5em 0;
+  padding-left: 1.2em;
+  color: #c3dbe5;
+}
+.consentLinks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 10px;
+  margin: 8px 0 4px;
+}
+.consentLinks button {
+  padding: 2px 4px;
+  background: none;
+  border: 0;
+  color: #ffd166;
+  text-decoration: underline;
+  font-size: 0.92rem;
+}
+.consentActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+.consentActions .btn {
+  flex: 1;
+  min-height: 44px;
+}
+.consentCard .warning {
+  color: #ffb1c0;
+  text-align: center;
+}

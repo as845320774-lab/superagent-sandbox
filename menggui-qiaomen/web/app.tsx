@@ -27,6 +27,61 @@ if ('serviceWorker' in navigator)
 type Screen = 'home' | 'map' | 'battle' | 'end' | 'dressing' | 'ranking' | 'shop' | 'coins' | 'settings' | 'notice'
 type Nav = { go: (screen: Screen) => void; tell: (text: string) => void }
 
+// P-02 首次启动的隐私政策与服务协议（原版首屏）：同意后记在本机，不同意则停在当前页。
+const CONSENT_KEY = 'menggui-qiaomen.consent.v1'
+const consentText = {
+  privacy:
+    '本演示版仅在本机保存随机设备编号、音乐音效设置、对局记录、道具与模拟购买记录，用于恢复进度和展示排行榜。不会收集真实支付信息，也不会上传给第三方。清除浏览器站点数据会重置本地身份。',
+  service:
+    '《猛鬼敲门》是经典宿舍塔防玩法的本地演示版，非官方客户端。本机服务没有登录鉴权，请勿直接向公网开放；模拟支付不会实际扣费。游戏内容仅供娱乐，请合理安排时间。',
+  age: '含轻度惊悚的夜间追逐场景，建议 12 岁以上体验。未成年人请在监护人陪伴下体验，注意休息。',
+}
+function Consent({ onAgree }: { onAgree: () => void }) {
+  const [view, setView] = useState<'main' | keyof typeof consentText>('main')
+  const [denied, setDenied] = useState(false)
+  return (
+    <div className="page consent">
+      <section className="consentCard" aria-label="猛鬼敲门隐私政策与服务协议">
+        <h1>{view === 'main' ? '猛鬼敲门隐私政策与服务协议' : view === 'privacy' ? '隐私政策' : view === 'service' ? '服务协议' : '适龄提示'}</h1>
+        {view === 'main' ? (
+          <>
+            <p>欢迎您使用《猛鬼敲门》！这是一款经典宿舍塔防玩法的本地演示游戏。</p>
+            <p>为了保护您的个人信息和隐私，请在进入游戏前仔细阅读并充分理解相关条款：</p>
+            <ul>
+              <li>我们仅在本机保存设备编号、设置、对局与模拟购买记录，不收集真实支付信息。</li>
+              <li>音乐与音效由浏览器合成，不加载外部资源；可随时在设置中关闭。</li>
+              <li>您可以清除浏览器站点数据来删除本机存档，清除后会重置本地身份。</li>
+            </ul>
+            <div className="consentLinks">
+              <button onClick={() => setView('privacy')}>《隐私政策》</button>
+              <button onClick={() => setView('service')}>《服务协议》</button>
+              <button onClick={() => setView('age')}>《适龄提示》</button>
+            </div>
+            {denied && <p className="warning">需要同意《隐私政策》与《服务协议》后才能进入游戏。</p>}
+            <div className="consentActions">
+              <button className="btn" onClick={() => setDenied(true)}>
+                不同意
+              </button>
+              <button className="btn mint" onClick={onAgree}>
+                同意
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <p>{consentText[view]}</p>
+            <div className="consentActions">
+              <button className="btn mint" onClick={() => setView('main')}>
+                确定
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+    </div>
+  )
+}
+
 function Home({ go, tell, dress }: Nav & { dress: (i: number) => void }) {
   const { profile: p, config: c } = archive
   const who = p.selectedCharacter
@@ -120,12 +175,13 @@ function Home({ go, tell, dress }: Nav & { dress: (i: number) => void }) {
 
 function Maps({ go, tell, start }: Nav & { start: () => void }) {
   const { games, wins } = archive.profile.stats
+  const rate = games ? Number(((wins / games) * 100).toFixed(1)) : 0
   return (
     <div className="page meta maps">
       <PageHead title="普通地图选择" back={() => go('home')} />
       <div className="stats">
         总盘数 <b>{games}</b> <span />
-        胜率 <b>{games ? Number(((wins / games) * 100).toFixed(1)) : 0}%</b>
+        胜率 <b>{rate}%</b>
         <Icon name="trophy" />
       </div>
       <section>
@@ -136,11 +192,20 @@ function Maps({ go, tell, start }: Nav & { start: () => void }) {
             onClick={m.open ? start : () => tell('爬塔暂未开放，敬请期待')}
           >
             <Campus tower={i === 1} />
+            {i === 1 && <b className="towerLevel">26 级</b>}
             <h3>{m.name}</h3>
+            {i === 0 && (
+              <small className="mapStat">
+                {games}盘 {rate}%
+              </small>
+            )}
             <span className={m.open ? 'btn red' : 'btn'}>{m.open ? '开始 ▶' : '敬请期待'}</span>
           </button>
         ))}
       </section>
+      <button className="btn buffBtn" onClick={() => tell('Buff 暂未开放，敬请期待')}>
+        Buff · 暂未开放
+      </button>
       <h3>击败猎梦者或抵御至天亮</h3>
       <p>进入空房上床，升级床和门，建造炮台。</p>
     </div>
@@ -200,6 +265,13 @@ function End({ session: s, reward, back }: { session: Session; reward: number; b
 
 function App() {
   useSyncExternalStore(archive.subscribe, archive.version)
+  const [consent, setConsent] = useState(() => {
+    try {
+      return localStorage.getItem(CONSENT_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
   const [screen, go] = useState<Screen>('home')
   const [initial, setInitial] = useState(0)
   const [s, setSession] = useState<Session>()
@@ -244,6 +316,15 @@ function App() {
     setSession(new Session(uid(), seed, archive.config.game, archive.profile.inventory))
     go('battle')
   }
+  const agree = () => {
+    try {
+      localStorage.setItem(CONSENT_KEY, '1')
+    } catch {
+      // 无法写入本地存储时仍允许本次进入
+    }
+    setConsent(true)
+  }
+  if (!consent) return <Consent onAgree={agree} />
   const finish = () => {
     if (!s?.game.result) return
     const win = s.game.result === 'win'

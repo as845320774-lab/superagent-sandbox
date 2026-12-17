@@ -137,7 +137,7 @@ function Hud({
             draw()
           }}
         >
-          <Icon name="pause" />
+          <Icon name="back" />
         </button>
         <b>
           <Icon name="gold" />
@@ -196,7 +196,7 @@ function Hud({
       </nav>
       <div className="mission">
         <i>◆</i>
-        {!me.room ? '点空房前往，上床并锁门' : '击败猎梦者或抵御至天亮'}
+        {!me.room ? '猎梦者来了，进入一间无人的房间，上床' : '击败猎梦者或抵御至天亮'}
         <b>未完成</b>
       </div>
     </header>
