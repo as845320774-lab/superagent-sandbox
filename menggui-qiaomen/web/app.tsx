@@ -24,7 +24,18 @@ if ('serviceWorker' in navigator)
     .then((r) => r.update())
     .catch(() => {})
 
-type Screen = 'home' | 'map' | 'battle' | 'end' | 'dressing' | 'ranking' | 'shop' | 'coins' | 'settings' | 'notice'
+type Screen =
+  | 'building'
+  | 'home'
+  | 'map'
+  | 'battle'
+  | 'end'
+  | 'dressing'
+  | 'ranking'
+  | 'shop'
+  | 'coins'
+  | 'settings'
+  | 'notice'
 type Nav = { go: (screen: Screen) => void; tell: (text: string) => void }
 
 // P-02 首次启动的隐私政策与服务协议（原版首屏）：同意后记在本机，不同意则停在当前页。
@@ -42,7 +53,15 @@ function Consent({ onAgree }: { onAgree: () => void }) {
   return (
     <div className="page consent">
       <section className="consentCard" aria-label="猛鬼敲门隐私政策与服务协议">
-        <h1>{view === 'main' ? '猛鬼敲门隐私政策与服务协议' : view === 'privacy' ? '隐私政策' : view === 'service' ? '服务协议' : '适龄提示'}</h1>
+        <h1>
+          {view === 'main'
+            ? '猛鬼敲门隐私政策与服务协议'
+            : view === 'privacy'
+              ? '隐私政策'
+              : view === 'service'
+                ? '服务协议'
+                : '适龄提示'}
+        </h1>
         {view === 'main' ? (
           <>
             <p>欢迎您使用《猛鬼敲门》！这是一款经典宿舍塔防玩法的本地演示游戏。</p>
@@ -82,82 +101,95 @@ function Consent({ onAgree }: { onAgree: () => void }) {
   )
 }
 
-function Home({ go, tell, dress }: Nav & { dress: (i: number) => void }) {
+function Home({ go, tell, dress, start }: Nav & { dress: (i: number) => void; start: () => void }) {
   const { profile: p, config: c } = archive
   const who = p.selectedCharacter
-  const modes = [
-    <Ghost />,
-    <Icon name="lock" />,
-    <Hero who={0} />,
-    <Icon name="wings" />,
-    <Icon name="book" />,
-    <Icon name="castle" />,
-    <Icon name="forest" />,
+  const windows = [
+    { index: 2, cost: 12, icon: <Ghost />, col: 1, row: 3 },
+    { index: 7, cost: 6, icon: <span>🕯️</span>, col: 6, row: 1 },
+    { index: 6, cost: 3, icon: <Icon name="book" />, col: 5, row: 3 },
   ]
   return (
-    <div className="page home">
+    <div className={p.stats.games ? 'page home returning' : 'page home'}>
       <section className="scene">
-        <Campus />
+        <div className="facade">
+          <Campus />
+          {windows.map(({ index, icon, col, row, cost }) => {
+            const mode = c.modes[index]
+            return (
+              <button
+                key={mode.name}
+                className="windowMode"
+                aria-label={mode.name}
+                title={mode.name}
+                style={{ left: (63 + 39 * col) / 4 + '%', top: (142 + 37 * row) / 3.9 + '%' }}
+                onClick={() => tell(mode.name + '暂未开放 · 猎梦者碎片 ' + p.hunterFragments + '/' + cost)}
+              >
+                {icon}
+                <Icon name="lock" />
+              </button>
+            )
+          })}
+          <button className="entrance" onClick={() => go('building')} aria-label="进入大楼">
+            <strong>猛鬼敲门</strong>
+            <span>进入大楼</span>
+          </button>
+          <button
+            className="protagonist"
+            aria-label={c.characters[who].name + ' 角色与皮肤'}
+            onClick={() => dress(who)}
+          >
+            <Hero who={who} skin={p.selectedSkins[who]} pose="stand" />
+          </button>
+          <button className="noticeBoard" onClick={() => go('notice')}>
+            公告
+          </button>
+        </div>
         <header className="tools">
-          <button aria-label={'购买猛鬼币，余额 ' + p.ghostCoin} className="purse" onClick={() => go('coins')}>
+          <button
+            aria-label={'购买猛鬼币，余额 ' + p.ghostCoin}
+            className="purse"
+            onClick={() => go('coins')}
+          >
             <Icon name="coin" />
             <span>
-              猛鬼币<strong data-value="coins">{p.ghostCoin}</strong>
+              猛鬼币 <strong data-value="coins">{p.ghostCoin}</strong>
             </span>
             <b>+</b>
           </button>
-          <button onClick={() => go('shop')}>
-            <Icon name="store" />
-            商店
-          </button>
-          <button onClick={() => go('notice')}>
-            <Icon name="notice" />
-            公告
-          </button>
-          <button onClick={() => go('ranking')}>
-            <Icon name="trophy" />
-            排行榜
+          <button className="purse energy" aria-label="闪电 0，增加闪电" onClick={() => tell('闪电暂未开放')}>
+            <Icon name="power" />
+            <span>
+              闪电 <strong>0</strong>
+            </span>
+            <b>+</b>
           </button>
           <button onClick={() => go('settings')}>
             <Icon name="settings" />
             设置
           </button>
         </header>
-        <h1 aria-label="猛鬼敲门">
-          <span>猛</span>
-          <span>鬼</span>
-          <span>敲</span>
-          <span>门</span>
-        </h1>
-        <div className="protagonist">
-          <Hero who={who} skin={p.selectedSkins[who]} pose="stand" />
-        </div>
-        <button className="start" aria-label="开始游戏" onClick={() => go('map')}>
-          开始游戏
+        <button
+          className="start"
+          aria-label="开始游戏"
+          onClick={() => (p.stats.games > 3 ? go('map') : start())}
+        >
+          开始<span>游戏</span>
         </button>
+        <button className="buyLink" onClick={() => go('coins')}>
+          购买猛鬼币
+        </button>
+        {p.stats.games > 0 && (
+          <nav className="skinLinks" aria-label="角色与皮肤">
+            {c.characters.map((ch, i) => (
+              <button key={ch.id} onClick={() => dress(i)}>
+                <Hero who={i} skin={p.selectedSkins[i]} />
+                <span>{who === i ? '使用中' : ch.name}</span>
+              </button>
+            ))}
+          </nav>
+        )}
       </section>
-      <div className="modes">
-        {c.modes.slice(2).map((m, i) => (
-          <button key={m.name} onClick={() => tell(m.name + (i === 1 ? '开发中，敬请期待' : '暂未开放'))}>
-            <span>{modes[i]}</span>
-            {m.name}
-            {i === 1 && <small>开发中</small>}
-          </button>
-        ))}
-      </div>
-      <div className="roster">
-        {c.characters.map((character, i) => (
-          <button
-            key={character.id}
-            className={who === i ? 'selected' : ''}
-            aria-label={character.name + ' 角色与皮肤'}
-            onClick={() => dress(i)}
-          >
-            <Hero who={i} skin={p.selectedSkins[i]} />
-            {who === i && <small>使用中</small>}
-          </button>
-        ))}
-      </div>
       <footer>
         {archive.storageError ? (
           '无法保存，当前仅本次有效'
@@ -165,9 +197,7 @@ function Home({ go, tell, dress }: Nav & { dress: (i: number) => void }) {
           <button onClick={() => void archive.sync()}>离线游玩 · {archive.count} 项待同步 · 重试</button>
         ) : archive.count ? (
           '正在同步…'
-        ) : (
-          <button onClick={() => dress(who)}>角色与皮肤　›</button>
-        )}
+        ) : null}
       </footer>
     </div>
   )
@@ -203,11 +233,6 @@ function Maps({ go, tell, start }: Nav & { start: () => void }) {
           </button>
         ))}
       </section>
-      <button className="btn buffBtn" onClick={() => tell('Buff 暂未开放，敬请期待')}>
-        Buff · 暂未开放
-      </button>
-      <h3>击败猎梦者或抵御至天亮</h3>
-      <p>进入空房上床，升级床和门，建造炮台。</p>
     </div>
   )
 }
@@ -218,26 +243,25 @@ function End({ session: s, reward, back }: { session: Session; reward: number; b
     p = archive.profile
   return (
     <div className={'page end ' + (win ? 'won' : 'lost')}>
-      <div className="medal">{win ? <Icon name="trophy" /> : <Icon name="close" />}</div>
+      {win && (
+        <div className="medal">
+          <Icon name="trophy" />
+        </div>
+      )}
       <h2>{win ? '赢得' : '被猎梦者袭击'}</h2>
-      <p>
-        {
-          {
-            timeout: '未及时上床，下一局记得先选空房',
-            breach: '房门被攻破',
-            dawn: '坚守至天亮',
-            kill: '击败猎梦者',
-          }[g.reason!]
-        }{' '}
-        · {formatTime(g.elapsedMs)}
-      </p>
-      <div className="finalArt">
-        <div className="window" />
-        <div className="bunk" />
-        {!win && (
-          <div className="intruder">
-            <Ghost />
-          </div>
+      {win && (
+        <p>
+          {g.reason === 'dawn' ? '坚守至天亮' : '击败猎梦者'} · {formatTime(g.elapsedMs)}
+        </p>
+      )}
+      <div className={win ? 'finalArt' : 'nightmare'}>
+        {win ? (
+          <>
+            <div className="window" />
+            <div className="bunk" />
+          </>
+        ) : (
+          <strong>噩梦惊醒！</strong>
         )}
         <div className="model">
           <Hero
@@ -247,14 +271,11 @@ function End({ session: s, reward, back }: { session: Session; reward: number; b
           />
         </div>
       </div>
-      {win ? (
-        <div className="prize">
-          <Icon name="coin" />
-          猛鬼币 <b>+{reward}</b>
-        </div>
-      ) : (
-        <p>{g.reason === 'timeout' ? '选一间空房即可上床' : '下一局，试试先升级床和门'}</p>
-      )}
+      {!win && <h3>安慰奖</h3>}
+      <div className="prize">
+        <Icon name="coin" />
+        猛鬼币 <b>+{reward}</b>
+      </div>
       <button onClick={back} className={'btn ' + (win ? 'mint' : 'red')}>
         <Icon name="home" />
         返回主页
@@ -270,6 +291,13 @@ function App() {
       return localStorage.getItem(CONSENT_KEY) === '1'
     } catch {
       return false
+    }
+  })
+  const [intro, setIntro] = useState(() => {
+    try {
+      return localStorage.getItem('menggui-qiaomen.intro.v1') === '1' ? 2 : 0
+    } catch {
+      return 0
     }
   })
   const [screen, go] = useState<Screen>('home')
@@ -325,6 +353,38 @@ function App() {
     setConsent(true)
   }
   if (!consent) return <Consent onAgree={agree} />
+  if (intro < 2)
+    return (
+      <div className="page consent">
+        <section className="consentCard intro">
+          <h1>{intro === 0 ? '温馨提示' : '楼内公告'}</h1>
+          {intro === 0 ? (
+            <p>《猛鬼敲门》含有恐怖刺激内容，未满18岁的玩家请在家长陪同下游戏。</p>
+          ) : (
+            <ol>
+              {archive.config.welcome.map((t) => (
+                <li key={t}>{t}</li>
+              ))}
+            </ol>
+          )}
+          <button
+            className="btn mint"
+            onClick={() => {
+              if (intro === 1) {
+                try {
+                  localStorage.setItem('menggui-qiaomen.intro.v1', '1')
+                } catch {
+                  /* 本次继续 */
+                }
+              }
+              setIntro(intro + 1)
+            }}
+          >
+            {intro === 0 ? '同意' : '知道了'}
+          </button>
+        </section>
+      </div>
+    )
   const finish = () => {
     if (!s?.game.result) return
     const win = s.game.result === 'win'
@@ -335,9 +395,26 @@ function App() {
   }
   return (
     <>
-      {['home', 'settings', 'notice'].includes(screen) && <Home {...nav} dress={dress} />}
+      {['home', 'settings', 'notice', 'building'].includes(screen) && (
+        <Home {...nav} dress={dress} start={start} />
+      )}
+      {screen === 'building' && (
+        <Modal title="猛鬼敲门" close={back} cls="building">
+          <button className="btn" onClick={() => go('shop')}>
+            <Icon name="store" />
+            商店
+          </button>
+          <button className="btn" onClick={() => go('ranking')}>
+            <Icon name="trophy" />
+            排行榜
+          </button>
+          <button className="btn" onClick={() => dress(archive.profile.selectedCharacter)}>
+            角色与皮肤
+          </button>
+        </Modal>
+      )}
       {screen === 'notice' && (
-        <Modal title="公告" close={back}>
+        <Modal title="楼内公告" cls="bulletin" close={back}>
           {archive.config.announcements.map((t) => (
             <p key={t}>{t}</p>
           ))}

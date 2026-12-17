@@ -1,81 +1,3 @@
-/* 准备阶段、宿舍楼大地图、摇杆与相机拖动 */
-.prepare {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 4% 5%;
-  text-align: center;
-  overflow: auto;
-  background: radial-gradient(ellipse at 50% 25%, #185463, #0b182d 93%);
-}
-.prepare h2 {
-  font-size: clamp(1.4rem, 5cqw, 2.2rem);
-  letter-spacing: 0.14em;
-  color: #eafcff;
-  text-shadow: 0 2px 0 #071826;
-}
-.prepare p {
-  margin: 0;
-  font-size: 0.86rem;
-  color: #b9d9e5;
-}
-.readyGrid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 9px;
-  width: min(100%, 460px);
-  margin: 4px 0;
-}
-.readyCard {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 8px 4px 6px;
-  min-width: 0;
-  border-radius: 10px;
-  border: 1px solid #3c657c;
-  background: linear-gradient(#0e1c33, #1c3a4b);
-  position: relative;
-}
-.readyFace {
-  width: clamp(44px, 14cqw, 64px);
-  height: clamp(44px, 14cqw, 64px);
-}
-.readyCard b {
-  font-size: 0.82rem;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.readyCard small {
-  font-size: 0.7rem;
-  color: #9fb9c7;
-}
-.readyCard.is-ready {
-  border-color: #43edc5;
-  box-shadow:
-    0 0 0 1px #43edc5,
-    0 0 14px #2ee0c055;
-}
-.readyCard.is-ready small {
-  color: #5ff5cf;
-}
-.prepare .readyCount {
-  color: #ffda74;
-  font-weight: bold;
-}
-.readyBtn {
-  min-width: 180px;
-  padding: 12px 24px;
-  font-size: 1rem;
-}
-
 .worldView {
   flex: 1;
   min-height: 0;
@@ -91,11 +13,6 @@
   left: 0;
   top: 0;
   will-change: transform;
-  background-color: #0e2738;
-  background-image:
-    repeating-linear-gradient(0deg, #081b29 0 2px, transparent 2px var(--tile, 48px)),
-    repeating-linear-gradient(90deg, #081b29 0 2px, transparent 2px var(--tile, 48px)),
-    repeating-linear-gradient(45deg, #123143 0 2px, transparent 2px 16px);
   box-shadow: inset 0 0 80px 20px #020b14;
   cursor: grab;
 }
@@ -105,39 +22,10 @@
 .mapRoom {
   position: absolute;
   z-index: 1;
-  box-sizing: border-box;
-  padding: 0;
-  background: radial-gradient(ellipse at 54% 0%, #467389, #114151 56%, #0c2537);
-  box-shadow:
-    0 0 0 4px #35586c,
-    0 0 0 8px #081624,
-    0 0 26px 8px #020d17,
-    inset 0 0 18px #020b13;
-  border-radius: 2px;
-}
-.mapRoom.taken {
-  background: radial-gradient(ellipse at 54% 0%, #4b7a8d, #124557 56%, #0c2537);
-}
-.mapRoom.mine {
-  box-shadow:
-    0 0 0 4px #4de8c8,
-    0 0 0 8px #082e33,
-    0 0 30px 10px #2ee0c066,
-    inset 0 0 18px #020b13;
-}
-.mapRoom:before {
-  content: '';
-  position: absolute;
-  inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    116deg,
-    transparent 28%,
-    #94f7ff24 29% 32%,
-    transparent 33% 34%,
-    #89efff22 35% 44%,
-    transparent 45%
-  );
+}
+.mapRoom.mine button {
+  pointer-events: auto;
 }
 .mapTiles {
   display: grid;
@@ -219,28 +107,6 @@
   left: 50%;
   transform: translateX(-50%);
 }
-.roomBadge {
-  position: absolute;
-  z-index: 6;
-  top: 3px;
-  left: 3px;
-  max-width: calc(100% - 6px);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 0.64rem;
-  font-weight: bold;
-  color: #eafcff;
-  background: #071b2de6;
-  border: 1px solid #456981;
-  border-radius: 6px;
-  padding: 1px 5px;
-  pointer-events: none;
-}
-.mapRoom.mine .roomBadge {
-  border-color: #4de8c8;
-  color: #9dffec;
-}
 .mapRoom.mine .mapGate {
   opacity: 1;
 }
@@ -248,8 +114,7 @@
   position: absolute;
   z-index: 5;
   left: 50%;
-  bottom: -34px;
-  transform: translateX(-50%);
+  transform: translate(-50%, -50%);
   width: 44px;
   height: 50px;
   padding: 2px;
@@ -290,14 +155,6 @@
   height: 4px;
   border-width: 1px;
 }
-.mapGate.top {
-  top: -34px;
-  bottom: auto;
-}
-.mapGate.bottom {
-  top: auto;
-  bottom: -34px;
-}
 .mapGate.selected {
   outline: 2px solid #6ffff0;
   outline-offset: 1px;
@@ -337,47 +194,6 @@
 }
 .mapGhost.strike > div {
   animation: hit 0.38s;
-}
-.mapMe {
-  position: absolute;
-  z-index: 8;
-  width: 42px;
-  height: 56px;
-  transform: translate(-50%, -80%);
-  pointer-events: none;
-  filter: drop-shadow(0 3px 4px #000a);
-  animation: float 1.9s infinite ease-in-out;
-}
-.mapMe small {
-  position: absolute;
-  left: 50%;
-  bottom: -8px;
-  transform: translateX(-50%);
-  background: #43edc5;
-  color: #102136;
-  font-size: 0.6rem;
-  font-weight: bold;
-  border-radius: 6px;
-  padding: 0 5px;
-  white-space: nowrap;
-}
-.mapTip {
-  position: absolute;
-  z-index: 10;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: 94%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  pointer-events: none;
-  font-size: 0.72rem;
-  color: #d6eef6;
-  background: #04121ee6;
-  border: 1px solid #376170;
-  border-radius: 14px;
-  padding: 4px 12px;
 }
 .stick {
   position: relative;
@@ -424,13 +240,6 @@
   padding: 7px 12px;
   font-size: 0.8rem;
 }
-.dock.locked {
-  justify-content: center;
-}
-.dockHint {
-  color: #9dc2cf;
-  font-size: 0.85rem;
-}
 .frozen .world *,
 .frozen .prepare * {
   animation-play-state: paused !important;
@@ -442,166 +251,405 @@
       0 0 26px #2ee0ccee;
   }
 }
-@media (max-width: 420px) {
-  .mapTip {
-    font-size: 0.66rem;
-    max-width: 96%;
-  }
-  .stick {
-    width: 82px;
-    height: 82px;
-  }
-}
-
-/* 选房总览：整栋楼缩放后在视口内一次看全，空房整间可点。 */
-.mapRoom.overview {
-  padding: 0;
-  display: grid;
-  place-items: center;
-  cursor: default;
-  background: radial-gradient(ellipse at 54% 0%, #3f6b80, #114151 60%, #0c2537);
-  box-shadow:
-    0 0 0 2px #35586c,
-    0 0 0 4px #081624,
-    0 0 10px 3px #020d17,
-    inset 0 0 10px #020b13;
-}
-.mapRoom:not(.overview) .roomBadge {
-  top: auto;
-  bottom: -23px;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: none;
-  overflow: visible;
-  white-space: nowrap;
-  font-size: 0.62rem;
-  border-radius: 8px;
-  padding: 1px 7px;
-}
-/* 标签放在没有房门的一侧：第 1 行（门朝下）放房内左上角的墙体空格，第 2 行放下方墙缝，
-   第 3 行放上方墙缝，第 4 行（门朝上）放上方左侧墙缝，都不压住可点格子和门按钮。 */
-.mapRoom:not(.overview).row-0 .roomBadge {
-  top: 3px;
-  bottom: auto;
-  left: 3px;
-  transform: none;
-}
-.mapRoom:not(.overview).row-1 .roomBadge {
-  top: auto;
-  bottom: -23px;
-}
-.mapRoom:not(.overview).row-2 .roomBadge {
-  top: -23px;
-  bottom: auto;
-}
-.mapRoom:not(.overview).row-3 .roomBadge {
-  top: -23px;
-  bottom: auto;
-  left: 3px;
-  transform: none;
-}
-.mapRoom.overview .roomBadge {
-  top: 1px;
-  left: 1px;
-  max-width: calc(100% - 2px);
-  font-size: 9px;
-  line-height: 1.35;
-  padding: 0 3px;
-  border-radius: 3px;
-}
-.mapRoom.overview.mine {
-  box-shadow:
-    0 0 0 2px #4de8c8,
-    0 0 0 4px #082e33,
-    0 0 12px 4px #2ee0c066,
-    inset 0 0 10px #020b13;
-}
-.mapPick {
-  position: absolute;
-  inset: 0;
+.prepare {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  padding: 8px 2px 2px;
+  background: radial-gradient(ellipse at 50% 34%, #220d15, transparent 52%), #040507;
+  gap: 1.6cqh;
+  font-size: 3.8cqw;
+  text-align: center;
+  padding-bottom: 6cqh;
+}
+.matchBack,
+.picking .wallet .round {
+  color: #ff3921;
+  background: none;
   border: 0;
-  border-radius: 2px;
-  background: transparent;
-  color: #d7eef4;
-  cursor: pointer;
-  touch-action: manipulation;
+  box-shadow: none;
 }
-.mapPick:hover,
-.mapPick:focus-visible {
-  background: #1a4a5a99;
-  outline: 2px solid #6ffff0;
-  outline-offset: -2px;
-}
-.pickBed {
-  position: relative;
-  display: block;
-  width: 58%;
-  height: 58%;
-  min-height: 0;
-  pointer-events: none;
-}
-.pickBed svg {
+.matchBack {
   position: absolute;
-  inset: 0;
+  top: 5%;
+  left: 7%;
+  width: 13%;
+  height: 8%;
+}
+.matchBack .icon {
   width: 100%;
   height: 100%;
-  filter: drop-shadow(0 2px 1px #000a);
 }
-.mapPick small {
-  font-size: 9px;
-  line-height: 1.2;
-  color: #9fc7d2;
+.prepare h2 {
+  color: #ff3423;
+  font-size: 7.6cqw;
+  letter-spacing: 0.1em;
+  text-shadow: 0 2px #7b0f0f;
+}
+.prepare p {
+  color: #a6fa4b;
+  margin-top: -1cqh;
+}
+.hunterSlot {
+  color: #ff3726;
+  margin-top: 1.8cqh;
+}
+.readyFace {
+  display: grid;
+  place-items: center;
+  position: relative;
+  margin: 1cqh auto 0.4cqh;
+  height: min(19cqw, 10.8cqh);
+  aspect-ratio: 1;
+  border: 2px solid #635e66;
+  border-radius: 10%;
+  background: linear-gradient(#2f2e34, #1d1c20);
+  font: 900 12cqw/1 system-ui;
+  color: #87828b;
+}
+.readyFace svg {
+  position: absolute;
+  inset: 0;
+}
+.self .readyFace {
+  border-color: white;
+}
+.self .readyFace:after {
+  content: '▼';
+  color: white;
+  font-size: 4cqw;
+  position: absolute;
+  top: -10%;
+  text-shadow: 0 1px 3px black;
+}
+.hunterSlot .readyFace {
+  height: 12cqh;
+}
+.prepare strong {
+  font: italic 1000 8cqw/1 system-ui;
+  color: #e42d1a;
+}
+.readyGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: 76%;
+  row-gap: 1cqh;
+}
+.readyBtn {
+  margin-top: 1cqh;
+  width: 58%;
+  height: 9cqh;
+  border: 3px solid #d32e19;
+  border-radius: 10px;
+  color: #ffeee2;
+  font-size: 6cqw;
+  word-spacing: 5cqw;
+  font-weight: 900;
+  box-shadow: inset 0 0 12px #120204;
+  background: radial-gradient(ellipse, #9c1e16, #30090b);
+}
+.picking .hud {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  background: linear-gradient(#070910b0, transparent);
+  box-shadow: none;
+}
+.picking .wallet {
+  width: 66%;
+}
+.picking .wallet button {
+  pointer-events: auto;
+}
+.picking .wallet b,
+.picking .mission {
+  background: #060911a8;
+  border: 0;
+}
+.picking .team {
+  width: 63%;
+  gap: 1cqw;
+}
+.picking .team button {
+  height: 9.5cqw;
+  background: #090b1280;
+  border: 1px solid #fff5;
+}
+.picking .team em {
+  font-size: 2.8cqw;
+}
+.picking .mission {
+  font-size: 3.65cqw;
+  white-space: nowrap;
+  border-radius: 2px;
+}
+.picking .mission b {
+  color: #debbb8;
+}
+.world {
+  transform-origin: 0 0;
+  background-color: #413a40;
+  background-image:
+    linear-gradient(#221f24 1px, transparent 2px), linear-gradient(90deg, #221f24 1px, transparent 2px),
+    linear-gradient(#211d2580 2px, transparent 4px), linear-gradient(90deg, #211d2580 2px, transparent 4px);
+  background-size:
+    12px 12px,
+    12px 12px,
+    48px 48px,
+    48px 48px;
+}
+.terrain i,
+.fitting {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+}
+.wallTile {
+  background: linear-gradient(160deg, #1b2029, #0e1119);
+  box-shadow: inset 3px 4px 10px #0005;
+}
+.floorTile {
+  background: linear-gradient(130deg, #60747e, #445965);
+  border: 1px solid #273640;
+  box-shadow: inset 1px 1px 3px #defaff25;
+}
+.mapTile {
+  background: #10253477;
+}
+.mine .mapTile {
+  border-color: #6cd6de7a;
+}
+.fitting {
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
   pointer-events: none;
 }
-.roomSleeper {
+.bunkBed {
+  background: #553e32;
+  box-shadow: 0 3px 4px #000a;
+  border: 2px solid #261c1b;
+  width: 36px;
+  height: 46px;
+  border-radius: 5px;
+}
+.bunkBed i {
   position: absolute;
-  inset: 14% 16% 12%;
+  inset: 2px;
+  background: linear-gradient(#c5dbec 24%, #2e516c 26%, #6794bc 35%, #345f8f 94%, #254463);
+  border-radius: 4px;
+}
+.prop {
+  filter: drop-shadow(0 3px 2px #0009);
+}
+.prop svg {
+  width: 40px;
+  height: 40px;
+}
+.fridge,
+.grave {
+  width: 30px;
+  height: 41px;
+  border: 2px solid #131d2c;
+  border-radius: 6px;
+  background: linear-gradient(#829ba8 34%, #142834 35% 40%, #667786 41%);
+  box-shadow: inset 3px 2px 1px #ffffff38;
+}
+.fridge:after {
+  content: '';
+  display: block;
+  width: 2px;
+  height: 8px;
+  background: #142834;
+  margin: 17px 3px;
+}
+.grave {
+  background: #555f6b;
+  text-align: center;
+  border-radius: 15px 15px 3px 3px;
+}
+.openDoor {
+  background: #384652;
+  border: 2px solid #162029;
+  box-shadow: inset 0 0 8px #0008;
+}
+.openDoor span {
+  position: absolute;
+  top: 4px;
+  width: 33px;
+  height: 8px;
+  background: #79868b;
+  line-height: 22px;
+  color: #151b22;
+}
+.icy {
+  background:
+    repeating-linear-gradient(55deg, #bbf6ff80, transparent 3px 11px), radial-gradient(#4e7792, #86e4fe);
+  border-color: #ace9ff;
+}
+.icy:after {
+  content: '❄';
+  color: white;
+  position: absolute;
+  bottom: 1px;
+}
+.guide {
+  font: bold 20px system-ui;
+  color: #76fe78;
+  opacity: 0.8;
+  letter-spacing: -3px;
+  text-shadow: 0 0 5px #042d12;
+}
+.walker {
+  position: absolute;
+  z-index: 4;
+  width: 40px;
+  height: 54px;
+  transform: translate(-50%, -65%);
+  pointer-events: none;
+  filter: drop-shadow(0 3px 2px #0009);
+}
+.bot {
+  transition:
+    top 0.1s linear,
+    left 0.1s linear;
+}
+.mapMe {
+  z-index: 5;
+}
+.walker small,
+.countdown {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 100%;
+  white-space: nowrap;
+  font-size: 12px;
+  text-shadow:
+    1px 1px 2px #000,
+    -1px -1px 1px #000;
+}
+.countdown {
+  bottom: 130%;
+  font: 700 39px/1 system-ui;
+  color: #ff403f;
+  text-shadow:
+    0 0 14px red,
+    0 2px 2px #450310;
+}
+.switchRoom {
+  position: absolute;
+  right: 4%;
+  top: 4%;
+  color: #65e981;
+  font-size: 6cqw;
+  text-shadow: 0 2px #173522;
+  opacity: 0.9;
+  padding: 2cqw;
+  letter-spacing: -0.2em;
+}
+.switchRoom.next {
+  top: 38%;
+}
+.movement {
+  position: absolute;
+  bottom: 12%;
+  width: 100%;
   display: grid;
   place-items: center;
   pointer-events: none;
 }
-.roomSleeper svg {
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 2px 2px #000a);
+.movement > * {
+  pointer-events: auto;
 }
-.mapVoid {
-  background: #06131f;
-  box-shadow: inset 0 0 6px #020a12;
-  pointer-events: none;
+.movement .stick {
+  width: 30cqw;
+  height: 30cqw;
+  background: #05091840;
+  border: 3px solid #ffffff30;
 }
-.worldView.overview .world {
-  cursor: default;
+.stick i {
+  width: 42%;
+  height: 42%;
+  background: #ffffff58;
+  border-color: #ffffff85;
 }
-.bedBtn {
-  width: min(92%, 430px);
-  min-height: 46px;
-  font-size: 1.04rem;
-  letter-spacing: 0.06em;
+.picking .backMe {
+  right: 2%;
+  bottom: 3%;
 }
-.dock.locked {
-  justify-content: flex-start;
-  gap: 12px;
-  padding: 6px 4% calc(8px + env(safe-area-inset-bottom));
-  min-height: 92px;
-  height: auto;
-  text-align: left;
+.team small {
+  font-size: min(2.5cqw, 14px);
 }
-.dock.locked.hasBed {
-  justify-content: center;
-  min-height: 70px;
+.goldG {
+  background: #ffbd29;
+  color: #a14a09;
+  border: 2px solid #fff5ac;
+  padding: 0 0.22em;
+  line-height: 1.15;
+  border-radius: 50%;
+  font-weight: 1000;
 }
-.dock.locked .dockHint {
-  flex: 1;
+.consoleDesk {
+  width: 42px;
+  height: 34px;
+  background: #875f47;
+  border: 2px solid #2b1a19;
+  display: grid;
+  place-content: center;
+  border-radius: 4px;
+  box-shadow: 0 6px #45302b;
+}
+.consoleDesk:after {
+  content: '';
+  position: absolute;
+  width: 16px;
+  height: 9px;
+  bottom: 0;
+  left: 14px;
+  background: #ba946b;
+  border: 2px solid #382e2b;
+  border-radius: 4px;
+}
+.consoleDesk svg {
+  width: 29px;
+  height: 29px;
+}
+.icePreview {
+  position: absolute;
+  right: 3%;
+  top: 46%;
+  font-size: 7cqw;
   line-height: 1.4;
-  font-size: 0.82rem;
+  background: linear-gradient(120deg, #92d2eb, #204469);
+  border: 1px solid #ccf4ff;
+  width: 11cqw;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px #0009;
 }
-.dock.locked .dockHint b {
-  color: #9dffec;
+.countdown.pinned {
+  bottom: 68%;
+  font-size: 9cqw;
+}
+.keyMark {
+  position: absolute;
+  right: 7px;
+  bottom: 6px;
+  width: 8px;
+  height: 8px;
+  border: 2px solid #112535;
+  border-radius: 50%;
+  background: #b5d2df;
+}
+.keyMark:before {
+  content: '';
+  position: absolute;
+  bottom: 5px;
+  left: 0;
+  width: 4px;
+  height: 7px;
+  background: #112535;
+  box-shadow: 2px -2px #112535;
 }

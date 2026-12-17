@@ -103,12 +103,12 @@ test('设备档案设置与 42 槽皮肤，碎片扣除、切换、重复和不�
   assert.deepEqual((await call('GET profile', undefined, 200, 'device_B')).profile, initial)
 })
 
-test('胜利奖励使用基础值与时长公式，失败归零，数值上限保护原对象', () => {
+test('胜利奖励使用基础值与时长公式，失败固定安慰奖，数值上限保护原对象', () => {
   assert.deepEqual(
     [0, 209, 210, 300, 330, 400].map((s) => rewardFor(true, s)),
     [10, 10, 16, 19, 20, 20],
   )
-  assert.equal(rewardFor(false, 330), 0)
+  assert.equal(rewardFor(false, 330), 10)
   const profile = newProfile()
   profile.ghostCoin = 2_147_483_647
   assert.throws(
@@ -125,16 +125,19 @@ test('对局并发幂等和同键冲突，返回原奖励及最新余额，世�
   assert.equal(attempts.filter((r) => !r.repeated).length, 1)
   assert.ok(attempts.every((r) => r.profile.ghostCoin === 10 && r.reward === 10))
   await call('POST matches', { ...match, win: false }, 409)
-  await call('POST matches', { ...match, win: false, matchId: 'loss' })
+  const loss = { ...match, win: false, matchId: 'loss' }
+  assert.equal((await call('POST matches', loss)).reward, 10)
+  const replay = await call('POST matches', loss)
+  assert.deepEqual([replay.repeated, replay.reward, replay.profile.ghostCoin], [true, 10, 20])
   await call('POST matches', { ...match, durationSec: 300, matchId: 'dawn' })
   const retry = await call('POST matches', { durationSec: 100, win: true, matchId: 'match-1', type: 'match' })
-  assert.equal(retry.profile.ghostCoin, 29)
+  assert.equal(retry.profile.ghostCoin, 39)
   assert.equal(retry.reward, 10)
   assert.deepEqual(retry.profile.stats, { games: 3, wins: 2 })
   const history = (await call('GET matches')).matches
   assert.deepEqual(
     history.map((m: { reward: number }) => m.reward),
-    [19, 0, 10],
+    [19, 10, 10],
   )
   assert.equal(history[1].win, false)
   await call('POST matches', match, 200, 'device_B')
@@ -152,7 +155,10 @@ test('模拟支付校验、并发幂等、冲突与档位入账，重启后账�
   await call('POST coins/purchase', { ...payment, packId: 'unknown' }, 404)
   await call('POST coins/purchase', { ...payment, coins: 1000 }, 400)
   await call('POST coins/purchase', { ...payment, priceFen: -1 }, 400)
-  const attempts = await Promise.all([call('POST coins/purchase', payment), call('POST coins/purchase', payment)])
+  const attempts = await Promise.all([
+    call('POST coins/purchase', payment),
+    call('POST coins/purchase', payment),
+  ])
   assert.equal(attempts.filter((r) => r.repeated).length, 1)
   assert.ok(attempts.every((r) => r.profile.ghostCoin === 60))
   await call('POST coins/purchase', { ...payment, packId: 'large' }, 409)

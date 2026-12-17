@@ -1,5 +1,5 @@
 import type { Building, Command, Game, GameConfig, Kind, Level, Player, Quote } from './types'
-import { maxSlots, slotsOf } from './layout'
+import { layout } from './layout'
 
 function building(kind: Kind, level: number, now: number): Building {
   return { kind, level, cycleStartMs: now, lastShotMs: -1, lastYieldMs: -1 }
@@ -14,7 +14,7 @@ export function newPlayer(c: GameConfig): Player {
     power: c.initialPower,
     doorHp: c.buildings.door[0].hp,
     door: building('door', 1, 0),
-    slots: Array(maxSlots(c.rooms)).fill(null),
+    slots: Array(Math.max(...layout(c.floor).rooms.map((r) => r.slotCount))).fill(null),
     repairEndMs: 0,
     cooldowns: {},
     inventory: {},
@@ -25,14 +25,14 @@ export function newPlayer(c: GameConfig): Player {
 export function moveIn(g: Game, p: Player, room: string) {
   p.room = room
   p.locked = true
-  // 每间房按原版房型有不同格数（15–26）：入住时分配该房自己的槽位，0 号格放床。
-  p.slots = Array(slotsOf(g.config.rooms, room)).fill(null)
+  // 每间房按原版房型有不同格数：入住时分配该房自己的槽位，0 号格放床。
+  p.slots = Array(layout(g.config.floor).rooms.find((r) => r.id === room)!.slotCount).fill(null)
   p.slots[0] = building('bed', 1, g.elapsedMs)
 }
 
 function allowed(g: Game, p: Player, kind: Kind, next: Level): string {
   const { prereq, level, cap } = next
-  if (next.blueprint && !(p.inventory[kind] > 0)) return '需在主界面商店购买' + next.name + '蓝图'
+  if (next.blueprint && !(p.inventory[kind] > 0)) return '需在楼内商店购买' + next.name + '蓝图'
   if (prereq) {
     const [line, min] = prereq.split('_')
     if (line === 'door' && p.door.level < Number(min)) return '需要：门 Lv.' + min

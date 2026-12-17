@@ -31,15 +31,15 @@ try {
     await real.goto(url)
     const click = (name) => real.getByRole('button', { name, exact: true }).click()
     await click('同意') // 首次启动的隐私政策与服务协议
+    await click('同意')
+    await click('知道了')
     await click('开始游戏')
-    await click('经典地图 开始')
-    await real.getByText('准备阶段', { exact: true }).waitFor()
+    await click('准 备')
+    await real.locator('.countdown').waitFor({ timeout: 45000 })
     const before = Date.now()
-    await click('准备')
-    await real.getByText('点空房自动前往，或用左下摇杆移动；进房后点「上床并锁门」', { exact: true }).waitFor({ timeout: 10000 })
     await real.getByText('被猎梦者袭击', { exact: true }).waitFor({ timeout: 45000 })
     const elapsed = (Date.now() - before) / 1000
-    assert.ok(elapsed >= 33.5 && elapsed < 45)
+    assert.ok(elapsed >= 29.5 && elapsed < 33)
     console.log('PASS 未加速浏览器选房超时，耗时', elapsed, '秒')
     await real.close()
   }
@@ -88,55 +88,125 @@ try {
     await p.waitForTimeout(40)
   }
   const saved = () => p.evaluate(() => window.saved())
-  const synced = () => p.waitForFunction(() => window.saved()?.pending.length === 0, undefined, { polling: 50 })
+  const synced = () =>
+    p.waitForFunction(() => window.saved()?.pending.length === 0, undefined, { polling: 50 })
   const snap = async (name) => {
     if (!process.env.SCREENSHOTS) return
+    if (['matching', 'select'].includes(name) && p.viewportSize().width !== 360) return
+    if (name === 'loss' && p.viewportSize().width !== 390) return
     await p.locator('.toast').waitFor({ state: 'hidden' })
     await p.waitForTimeout(300)
     await p.screenshot({ path: '.qa/' + name + '.png' })
   }
-  const MAP = '点空房自动前往，或用左下摇杆移动；进房后点「上床并锁门」'
-  // 点空房自动沿走廊走进房间；若半路被 AI 抢先入住，就换一间空房再点。
-  const enterRoom = async () => {
-    await step(0) // 让选房总览按当前视口完成一次布局
-    for (let round = 0; round < 5; round++) {
-      const pick = p.locator('.mapPick').first()
-      await pick.waitFor()
-      await pick.click()
-      for (let i = 0; i < 40; i++) {
-        await step(100)
-        if (await btn('上床并锁门').count()) return
+  const MAP = '1. 猎梦者来了，进入一间空房间，上床'
+  const match = async () => {
+    await txt('普通模式')
+    await txt('匹配中 0s')
+    assert.equal(await p.locator('.readyCard').count(), 6)
+    await txt('自己')
+    await txt('VS')
+    await step(0)
+    await step(1000)
+    await txt('匹配中 1s')
+    await snap('matching')
+    assert.equal(await p.locator('.hud').count(), 0)
+    await btn('准 备').focus()
+    await p.keyboard.press('Enter')
+    await txt('已准备')
+    for (let i = 0; i < 30 && (await p.locator('.prepare').count()); i++) await step(1000)
+    await txt(MAP)
+    await step(0)
+    await txt('未完成')
+    assert.equal(await p.locator('.team button').count(), 6)
+    assert.equal(await p.locator('.bars,time,.mapPick').count(), 0)
+    assert.equal(await p.locator('.walker').count(), 6)
+    assert.equal(await p.locator('.countdown').innerText(), '30')
+  }
+  const enterRoom = async (keyboard = false) => {
+    const box = await p.locator('.stick').boundingBox()
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
+    const path = [
+      ['ArrowUp', 0, -1, 6],
+      ['ArrowRight', 1, 0, 3],
+      ['ArrowDown', 0, 1, 2],
+      ['ArrowRight', 1, 0, 2],
+    ]
+    const before = await p.locator('.bot').first().getAttribute('style')
+    for (const [key, dx, dy, n] of path) {
+      if (keyboard) await p.keyboard.down(key)
+      else {
+        await p.mouse.move(x, y)
+        await p.mouse.down()
+        await p.mouse.move(x + dx * box.width, y + dy * box.width)
+      }
+      await p.evaluate((distance) => {
+        let ms = (distance * 1000) / 6.5
+        while (ms > 0) {
+          window.step(Math.min(50, ms))
+          ms -= 50
+        }
+      }, n)
+      if (keyboard) await p.keyboard.up(key)
+      else await p.mouse.up()
+      await p.waitForTimeout(60)
+      if (n === 6) {
+        assert.notEqual(await p.locator('.bot').first().getAttribute('style'), before)
+        await snap('select')
       }
     }
-    throw new Error('未能进入空房')
+    await btn('上床').waitFor()
   }
   const lockIn = async () => {
     await enterRoom()
-    await click('上床并锁门')
+    await click('上床')
     await step(0)
+    await p.locator('.mine.locked').waitFor()
   }
-  const emptyTile = () => p.locator('.mapRoom.mine .mapTile').filter({ has: p.locator('.plus') }).first()
-  const start = async (seed = 6) => {
+  const emptyTile = () =>
+    p
+      .locator('.mapRoom.mine .mapTile')
+      .filter({ has: p.locator('.plus') })
+      .first()
+  const start = async (seed = 10) => {
     await p.evaluate((v) => {
       window.seed = v
     }, seed)
     await click('开始游戏')
-    await click('经典地图 开始')
-    await txt('准备阶段')
-    await click('准备')
-    await step(5000)
-    await txt(MAP)
-    await p.waitForTimeout(50)
-    await step(0)
+    await match()
+  }
+  const loss = async () => {
+    await txt('被猎梦者袭击')
+    await txt('噩梦惊醒！')
+    await txt('安慰奖')
+    assert.match(await p.locator('.prize').innerText(), /猛鬼币\s*\+10/)
+    assert.equal(await p.locator('.lost button').count(), 1)
+    assert.doesNotMatch(await p.locator('body').innerText(), /广告|视频|三倍/)
+    await snap('loss')
+    await click('返回主页')
+    await synced()
   }
   await p.goto(url)
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true))
-  await btn('同意').click() // P-02 首次启动的隐私政策与服务协议
+  await click('不同意')
+  assert.equal(await btn('开始游戏').count(), 0)
+  await click('同意')
+  await txt('温馨提示')
+  await snap('warning')
+  await click('同意')
+  await txt('楼内公告')
+  await snap('welcome')
+  assert.equal(await p.locator('.intro li').count(), 8)
+  await click('知道了')
   await btn('开始游戏').waitFor()
   await snap('home390')
-  await click('双人 开发中')
-  await txt('双人开发中，敬请期待')
+  await click('开始游戏')
+  await txt('普通模式')
+  await click('返回')
+  await click('猎梦者')
+  await txt('猎梦者暂未开放 · 猎梦者碎片 0/12')
   await click('公告')
+  assert.equal(await p.locator('.bulletin p').count(), 3)
   await click('知道了')
   await click('设置')
   await p.waitForFunction(() => window.tones > 0, undefined, { polling: 50 })
@@ -154,6 +224,7 @@ try {
   await synced()
   assert.equal((await saved()).profile.skinFragments, 69)
   await click('返回')
+  await click('进入大楼')
   await click('商店')
   await click('维修台 购买')
   await txt('猛鬼币不足')
@@ -170,12 +241,20 @@ try {
   await click('维修台 购买')
   await click('确认购买')
   await btn('维修台 已拥有').waitFor()
-  const heights=await p.locator('.shelf small').evaluateAll(lines=>lines.map(e=>e.clientHeight))
-  assert.equal(new Set(heights).size,1)
+  await click('黑科技')
+  await btn('冰箱 购买').waitFor()
+  await click('猛鬼工坊')
+  await txt('瞭望台')
+  await click('高科技')
+  await txt('拥有 1')
+  await click('概率公示')
+  assert.equal(await p.locator('dialog li').count(), 37)
+  await click('关闭')
   await snap('shop')
   await click('购买记录')
   await p.locator('.entry').nth(1).waitFor()
   await p.reload()
+  await click('进入大楼')
   await click('商店')
   await btn('维修台 已拥有').waitFor()
   const profile = (await saved()).profile
@@ -183,7 +262,8 @@ try {
   await click('返回')
   console.log('PASS 商店扣款/不足、模拟支付确认/取消、流水、皮肤与设置跨刷新')
   await p.setViewportSize({ width: 360, height: 640 })
-  await start()
+  await start(51)
+  await snap('spawn')
   await lockIn()
   await step(1000)
   await click('床')
@@ -217,21 +297,29 @@ try {
   await click('返回 / 暂停')
   await click('返回主界面')
   assert.equal((await saved()).profile.stats.games, 0)
-  console.log('PASS 360x640 点空房自动进房→锁门→升床/门→建炮→暂停冻结→看队友→拆除→退出')
+  console.log('PASS 360x640 摇杆进房→锁门→升床/门→建炮→暂停冻结→看队友→拆除→退出')
   await p.setViewportSize({ width: 1280, height: 800 })
   await snap('desktop')
   await start()
-  await step(30000)
-  await txt('被猎梦者袭击')
-  await snap('loss')
-  await click('返回主页')
-  await synced()
+  const transform = () => p.locator('.world').evaluate((e) => e.style.transform)
+  const initialView = await transform()
+  await click('查看冰门房间')
+  assert.notEqual(await transform(), initialView)
+  await click('下一间空房')
+  await click('回到角色')
+  await step(0)
+  assert.equal(await transform(), initialView)
+  await step(29000)
+  assert.equal(await p.locator('.countdown').innerText(), '1')
+  await step(1000)
+  await loss()
+  assert.equal((await saved()).profile.ghostCoin, 60)
   assert.equal((await saved()).profile.stats.games, 1)
-  console.log('PASS 1280x800 超时失败，未发币')
+  console.log('PASS 1280x800 超时失败，安慰奖 +10')
   await context.setOffline(true)
   await p.reload()
   await p.setViewportSize({ width: 390, height: 844 })
-  await start(4)
+  await start(5)
   await lockIn()
   await step(1000)
   await click('床')
@@ -244,7 +332,7 @@ try {
   await step(130000)
   await emptyTile().click()
   await click('倒刺')
-  await txt('需在主界面商店购买倒刺蓝图')
+  await txt('需在楼内商店购买倒刺蓝图')
   await click('维修台')
   await snap('blueprint')
   await click('建造')
@@ -258,17 +346,18 @@ try {
   await click('返回主页')
   const offline = await saved()
   assert.equal(offline.pending.length, 1)
-  assert.equal(offline.profile.ghostCoin, 69)
+  assert.equal(offline.profile.ghostCoin, 79)
   await context.setOffline(false)
   await synced()
   await p.reload()
+  await click('进入大楼')
   await click('排行榜')
   await p.locator('.ranking .good').waitFor()
   assert.deepEqual((await saved()).profile.stats, { games: 2, wins: 1 })
   const request = await fetch(url + '/api/v1/matches', { headers: { 'X-Device-Id': offline.device } })
   assert.deepEqual(
     (await request.json()).matches.map((m) => m.reward),
-    [19, 0],
+    [19, 10],
   )
   await click('返回')
   await p.setViewportSize({ width: 1080, height: 1920 })
@@ -276,21 +365,33 @@ try {
   await snap('large')
   await btn('开始游戏').focus()
   await p.keyboard.press('Enter')
-  await btn('经典地图 开始').focus()
-  await p.keyboard.press('Space')
-  await txt('准备阶段')
-  await btn('准备').focus()
+  await match()
+  await enterRoom(true)
+  await btn('上床').focus()
   await p.keyboard.press('Enter')
-  await step(5000)
-  await txt(MAP)
-  await enterRoom()
-  await btn('上床并锁门').focus()
-  await p.keyboard.press('Enter')
+  await step(0)
   await emptyTile().waitFor()
   await p.keyboard.press('Escape')
   await btn('继续游戏').waitFor()
   await click('返回主界面')
-  console.log('PASS 1080x1920 键盘开局、准备、点空房进房锁门、暂停和退出')
+  console.log('PASS 1080x1920 键盘开局、准备、走廊进房锁门、暂停和退出')
+  await p.setViewportSize({ width: 390, height: 844 })
+  await snap('returning')
+  await start(6)
+  await lockIn()
+  await step(60000)
+  await loss()
+  assert.equal((await saved()).profile.ghostCoin, 89)
+  await start()
+  await step(30000)
+  await loss()
+  assert.equal((await saved()).profile.stats.games, 4)
+  await click('开始游戏')
+  await txt('普通地图选择')
+  assert.doesNotMatch(await p.locator('body').innerText(), /Buff/)
+  await click('经典地图 开始')
+  await txt('普通模式')
+  console.log('PASS 破门失败安慰奖 +10、3 盘直达匹配、4 盘地图选择')
   assert.deepEqual(errors, [])
   console.log('PASS 390x844 断网重载→300秒天亮胜利→本地结算+19→恢复自动补传→榜单，无页面异常')
 } finally {

@@ -1,3 +1,4 @@
+import type { Point } from './layout'
 import type { gameConfig } from './config'
 
 export type Device = 'repair' | 'smoney' | 'ice' | 'barb'
@@ -62,7 +63,8 @@ export interface Ghost {
   lastHealMs: number
   nextThinkMs: number
   slowDelayMs: number
-  home: number // 出生点下标 0..3：北、东、南、西
+  home: number
+  path: Point[]
   barbAtMs: number
   x: number
   y: number
@@ -78,9 +80,10 @@ export interface Game {
   reason: 'timeout' | 'breach' | 'dawn' | 'kill' | null
   players: Player[]
   ghost: Ghost
+  walkers: {pos:Point; path:Point[]; target:string; since:number}[]
 }
 
-// slot -1 表示门，0 为左上角床，余下格子按行排序。
+// slot -1 表示门，0 为配置床位，余下格子按行排序。
 export interface Command {
   action: 'build' | 'upgrade' | 'sell' | 'repair'
   slot: number

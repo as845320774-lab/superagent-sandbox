@@ -62,7 +62,7 @@ async function api(store: Store, path: string, req: IncomingMessage, res: Server
     case 'GET /bootstrap':
       return json(res, { ...metaConfig, game: gameConfig, serverTime })
     case 'GET /announcements':
-      return json(res, { announcements: metaConfig.announcements })
+      return json(res, { announcements: metaConfig.announcements, welcome: metaConfig.welcome })
     case 'GET /coin-packages':
       return json(res, { packs: metaConfig.packs })
     case 'GET /shop': {

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { act, chooseRoom, createGame, doorPos, gameConfig, layout, tick, xpNeeded, type Game } from '../game'
 
 // 间隔边界用已到达门口的固定状态做夹具；另用默认开局覆盖完整移动和目标抽取。
-function siege(roomId = 'A1') {
+function siege(roomId = '10_11') {
   const g = createGame(42)
   assert.equal(chooseRoom(g, roomId), '')
   tick(g, 300)
@@ -30,7 +30,7 @@ test('选房倒计时精确到 30 秒，走廊超时立即失败，预留分房�
   alt.config.autoAssignOnTimeout = true
   tick(g)
   assert.deepEqual([g.result, g.reason, g.players[0].room, g.players[0].alive], ['loss', 'timeout', null, false])
-  assert.ok(chooseRoom(g, 'A1'))
+  assert.ok(chooseRoom(g, '10_11'))
   tick(alt)
   assert.equal(alt.result, null)
   assert.equal(alt.ghost.phase, 'approach')
@@ -40,7 +40,7 @@ test('选房倒计时精确到 30 秒，走廊超时立即失败，预留分房�
 
 test('同种子可重放，队友独占选房、逐秒经营；猎梦者随机抽存活目标，到门口才倒数攻击', () => {
   const g = createGame(3)
-  chooseRoom(g, 'B2')
+  chooseRoom(g, '17_27')
   const other = structuredClone(g)
   tick(g, 300)
   for (let i = 0; i < 300; i++) tick(other)
@@ -97,12 +97,12 @@ test('炮台每 500ms 造成 4 伤害和 1 经验，猎梦者每 1000ms 造成 2
 })
 
 test('同房射程按欧氏格距，攻击距离 4 格之外不命中，升级为 4.5 格即可命中', () => {
-  // A2 门在房间上墙中央：第 3 行最左格（槽 18）距门约 4.30 格，1 级射程 4 打不到，2 级 4.5 可命中。
-  const g = siege('A2')
-  gun(g, 18)
+  // (7,8) 与 (11,9) 的距离为 √17 格。
+  const g = siege('10_11')
+  gun(g, 5)
   tick(g, 10)
   assert.equal(g.ghost.hp, 300)
-  assert.equal(act(g, { action: 'upgrade', slot: 18 }), '')
+  assert.equal(act(g, { action: 'upgrade', slot: 5 }), '')
   tick(g)
   assert.equal(g.ghost.hp, 292)
 })
@@ -145,7 +145,7 @@ test('打到 30% 即撤退，撤退与回血时免疫，抵达出生点后整秒
   tick(g)
   assert.deepEqual([h.phase, h.hp], ['retreat', 90])
   tick(g, h.travelMs / g.config.tickMs)
-  const spawn = layout(gameConfig.rooms).spawns[h.home]
+  const spawn = layout(gameConfig.floor).spawns[h.home]
   assert.deepEqual([h.phase, h.hp, h.x, h.y, h.target], ['heal', 90, spawn.x, spawn.y, null])
   assert.ok(h.home >= 0 && h.home < 4)
   tick(g, 9)
@@ -208,7 +208,7 @@ test('同拍致死齐射优先于破门，天亮亦可独立获胜', () => {
 test('默认参数完整实战可打完一局：先升床门与修复，再分批布置炮台，全程只发合法指令', () => {
   const g = createGame(6)
   tick(g, 10)
-  assert.equal(chooseRoom(g, 'B2'), '')
+  assert.equal(chooseRoom(g, '17_27'), '')
   const towers = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1]
   for (let t = 2; t <= 300 && !g.result; t++) {
     tick(g, 10)

@@ -1,3 +1,4 @@
+import { layout, route, pathLength, pointOnPath } from './layout'
 import { gameConfig } from './config'
 import { execute, moveIn, newPlayer, produce } from './economy'
 import { combat, newGhost, random } from './combat'
@@ -19,7 +20,8 @@ export function createGame(seed = 1, config: GameConfig = gameConfig): Game {
     paused: false,
     result: null,
     reason: null,
-    players: Array.from({ length: 1 + c.ai.chooseMs.length }, () => newPlayer(c)),
+    players: c.floor.players.map(() => newPlayer(c)),
+    walkers: layout(c.floor).starts.map((pos) => ({ pos, path: [], target: '', since: 0 })),
     ghost: newGhost(c),
   }
 }
@@ -39,6 +41,32 @@ function autoChoose(g: Game, p: Player) {
   if (free.length) moveIn(g, p, free[Math.floor(random(g) * free.length)])
 }
 
+// 沿真实格子走到床才入住。预定目标不占房，真人抢先上床时队友改道。
+function walkBot(g: Game, i: number) {
+  const w = g.walkers[i]
+  const map = layout(g.config.floor)
+  if (!w.target || g.players.some((p) => p.room === w.target)) {
+    const free = map.rooms.filter(
+      (r) => !g.players.some((p) => p.room === r.id) && !g.walkers.some((b) => b.target === r.id),
+    )
+    const room = free[Math.floor(random(g) * free.length)]
+    if (!room) return
+    const old = map.rooms.find((r) => r.id === w.target)
+    const leaving = old && map.owner[Math.floor(w.pos.y)][Math.floor(w.pos.x)] === old.id
+    const exit = leaving ? route(map, w.pos, old.outside, old.id) : [w.pos]
+    w.since = w.target ? g.elapsedMs : 0
+    w.target = room.id
+    w.path = [...exit.slice(0, -1), ...route(map, exit.at(-1)!, room.bed, room.id)]
+  }
+  const arrival = Math.min(
+    g.config.prepareMs,
+    Math.max(g.config.ai.chooseMs[i - 1], w.since + (pathLength(w.path) * 1000) / g.config.ai.walkSpeed),
+  )
+  const progress = (g.elapsedMs - w.since) / Math.max(1, arrival - w.since)
+  w.pos = pointOnPath(w.path, progress * pathLength(w.path))
+  if (g.elapsedMs >= arrival) moveIn(g, g.players[i], w.target)
+}
+
 // 队友和真人走同一校验与扣费函数，每轮决策最多执行一次动作。
 function bot(g: Game, p: Player) {
   const ai = g.config.ai
@@ -49,7 +77,10 @@ function bot(g: Game, p: Player) {
     upgrade(0)
     return
   }
-  if (p.doorHp < g.config.buildings.door[p.door.level - 1].hp && !execute(g, p, { action: 'repair', slot: -1 }))
+  if (
+    p.doorHp < g.config.buildings.door[p.door.level - 1].hp &&
+    !execute(g, p, { action: 'repair', slot: -1 })
+  )
     return
   if (p.door.level < 2 && upgrade(-1)) return
   if (!tower && bed.level < Math.min(ai.bedBeforeTower, ai.maxBed)) {
@@ -72,7 +103,7 @@ function step(g: Game) {
   const now = g.elapsedMs
   for (const [i, p] of players.entries()) {
     if (!p.alive) continue
-    if (i && !p.room && now >= Math.min(c.prepareMs, c.ai.chooseMs[i - 1])) autoChoose(g, p)
+    if (i && !p.room) walkBot(g, i)
     if (!p.room) continue
     produce(g, p)
     if (i && now % c.ai.decisionMs === 0) bot(g, p)

@@ -1,3 +1,4 @@
+import { started,walk } from './walk'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyCommand, newProfile } from '../shared'
@@ -17,7 +18,7 @@ import {
 
 function room() {
   const g = createGame(42)
-  assert.equal(chooseRoom(g, 'A1'), '')
+  assert.equal(chooseRoom(g, '10_11'), '')
   Object.assign(g.players[0], {
     inventory: { repair: 1, smoney: 1, ice: 1, barb: 1 },
     power: 1000,
@@ -52,7 +53,7 @@ test('商店蓝图是永久建造资格，局内仅扣电，不足或超限无�
       p = g.players[0]
     const cmd = { action: 'build', kind, slot: 1 } as const
     delete p.inventory[kind]
-    assert.match(quote(g, cmd).error, /主界面商店/)
+    assert.match(quote(g, cmd).error, /楼内商店/)
     assert.match(act(g, cmd), /购买/)
     assert.deepEqual([p.power, p.slots[1]], [1000, null])
     p.inventory[kind] = 1
@@ -162,18 +163,15 @@ test('完整路径：胜局入账后买蓝图，下一局自然发育产电放�
   const { profile } = applyCommand(win.profile, { type: 'shop', id: 'order1', sku: 'smoney' })
   assert.equal(profile.ghostCoin, win.reward - 10)
   const s = new Session('new', 6, gameConfig, profile.inventory)
-  s.readyUp()
-  for (let t = 0; t <= 4000; t += 1000) s.advance(t)
-  s.advance(5000)
-  assert.equal(s.walkTo('B2'), '')
-  while (s.auto) s.stepAuto(50)
-  assert.equal(s.enter('B2'), '')
+  const base = started(s)
+  walk(s)
+  assert.equal(s.enter('17_27'), '')
   const order = (cmd: Command) => {
     s.open(cmd.slot, cmd.kind)
     assert.equal(s.order(cmd), '')
   }
   for (let t = 2; t <= 197; t++) {
-    s.advance(4000 + t * 1000)
+    s.advance(base + (t-1) * 1000)
     if ([26, 59, 84, 138, 163].includes(t)) order({ slot: 0, action: 'upgrade' })
     if ([34, 88, 97, 113].includes(t)) order({ slot: -1, action: 'upgrade' })
     if ([47, 55, 63, 71, 79, 87, 151].includes(t)) order({ slot: -1, action: 'repair' })

@@ -3,17 +3,28 @@ import catalog from './catalog.json'
 /** 同一配置打进离线客户端和启动配置包。数据投影见 scripts/extract-meta.mjs。 */
 export const metaConfig = {
   ...catalog,
-  version: '2.5.21-classic.2',
+  version: '2.5.21-classic.3',
   // ORDER §0.0：模拟支付（演示），人民币价格单位为分，均待产品确认。
   packs: [
     { id: 'small', coins: 60, priceFen: 600 },
     { id: 'medium', coins: 180, priceFen: 1800 },
     { id: 'large', coins: 300, priceFen: 3000 },
   ],
+  consolation: 10,
+  welcome: [
+    '如果出现红色倒计时，请马上离开走廊否则我们无法保证你的安全。',
+    '请不要尾随其他人进入房间内。如果你进入房间后发现床上有人，请尽快远离房间。如果你无法走出房间，请重新开始游戏。',
+    '进入房间后直接上床，通过睡觉涨金币，建造装备，无论发生什么事千万不能下床，如果有怪人破门而入，也不要下床。',
+    '如果有人在破坏门，按下维修按钮修复。',
+    '如果你发现有别人的房间的灯熄灭了，请不要去查看他的房间，也不要拆除他房间里的任何遗物。',
+    '大楼里有一个猛鬼商店，如果你进入了....请马上离开，不要购买任何道具。如果你购买了道具，我们将无法继续向你提供任何保护措施。',
+    '如果你手头有猛鬼币，请一定不要花掉，留在手里可以升值。',
+    '禁止在大楼内拍照，录制视频。禁止视频流出。一经发现将无法再次进入大楼。',
+  ],
   announcements: [
-    '《猛鬼敲门》经典地图已开放，可不限次数游玩。其他模式敬请期待。',
-    '倒计时结束前选一间空房。上床后升级床、加固门，再布置炮台迎击猎梦者。',
-    '胜利可获得猛鬼币，用于在商店购买道具。购买猛鬼币采用模拟支付（演示），不会实际扣费。',
+    '1、修勾魔盒新道具：机甲。',
+    '2、经典模式和猎梦者模式关卡难度每日0时重置。称号会按最高段位保持一周时间，每周一0时重置。',
+    '3、每五局存一次数据，每五分钟更新一次排行榜。切换账号容易引起数据丢失，如遇账号数据丢失可尝试切换账号，或者重启游戏。',
   ],
 }
 
@@ -69,7 +80,7 @@ export function newProfile(): Profile {
 
 // §7 表 7-9 + §8.14.2。局内金币和未证实的模式加成不参与经典地图结算。
 export function rewardFor(win: boolean, durationSec: number): number {
-  if (!win) return 0
+  if (!win) return metaConfig.consolation
   const bonus =
     durationSec < economy.bonusStartSec
       ? 0

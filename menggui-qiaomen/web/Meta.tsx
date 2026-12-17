@@ -1,3 +1,4 @@
+import odds from '../shared/odds.json'
 import { useState, useEffect } from 'react'
 import { type Archive, uid } from './archive'
 import { type Purchase } from '../shared'
@@ -7,14 +8,37 @@ import { Icon, Modal, PageHead, type IconName } from './ui'
 export type ScreenProps = { archive: Archive; back: () => void; tell: (s: string) => void }
 
 const money = (fen: number) => '¥' + fen / 100
-const descriptions: Record<string, string> = {
-  repair: '自动恢复门血',
-  smoney: '炮台命中赚金币',
-  ice: '降低挠门攻速',
-  barb: '门被攻击时反伤',
-}
+// PRD §7.5.1 与 05-home-shop。未接入战斗的货品仅展示资料，不提供下单。
+const shelves = [
+  {
+    name: '高科技',
+    ids: ['repair'],
+    locked: [
+      ['诱捕', '50 猛鬼币', '对逃跑的猎梦者射出一张网，网住 2 秒。'],
+      ['能量罩', '50 猛鬼币', '门血量低于 30% 时，产生 3 秒无敌能量罩。'],
+      ['修勾魔盒', '', '随机变成一种道具，只能在经典地图使用。'],
+    ],
+  },
+  {
+    name: '黑科技',
+    ids: ['smoney', 'ice', 'barb'],
+    locked: [['符咒弹射器', '20 猛鬼币', '猎梦者释放技能时，30% 概率控制 3 秒。']],
+  },
+  {
+    name: '猛鬼工坊',
+    ids: [] as string[],
+    locked: [
+      ['瞭望台', '30 猛鬼币', '增加炮台 30% 攻击范围。'],
+      ['分裂器', '30 猛鬼币', '炮台可以攻击多个单位，单体伤害不变。'],
+      ['粒子加速器', '', '增加炮台 50% 攻击速度。'],
+      ['断头台', '', '猎梦者血量低于 30% 时，直接造成最大生命值 10% 的伤害。'],
+    ],
+  },
+]
 export function Shop({ archive: a, back, tell, coins }: ScreenProps & { coins: boolean }) {
   const [tab, setTab] = useState(coins ? 1 : 0)
+  const [shelf, setShelf] = useState(0)
+  const [showOdds, setOdds] = useState(false)
   const [owned, setOwned] = useState(false)
   const [selection, select] = useState('')
   const [busy, setBusy] = useState(false)
@@ -43,10 +67,10 @@ export function Shop({ archive: a, back, tell, coins }: ScreenProps & { coins: b
       select('')
     }
   }
-  const items = shop.filter((i) => !owned || p.inventory[i.id])
+  const items = shop.filter((i) => shelves[shelf].ids.includes(i.id) && (!owned || p.inventory[i.id]))
   return (
     <div className="page meta shop">
-      <PageHead title="商店" back={back} />
+      <PageHead title="猛鬼商店" back={back} />
       <div className="balance">
         <Icon name="coin" />
         猛鬼币 <b>{p.ghostCoin}</b>
@@ -68,19 +92,28 @@ export function Shop({ archive: a, back, tell, coins }: ScreenProps & { coins: b
           <div className="subhead">
             <h3>道具蓝图</h3>
             <button onClick={() => setOwned(!owned)}>
-              {owned ? '查看全部' : '已拥有'} {Object.values(p.inventory).filter(Boolean).length}/{shop.length}
+              {owned ? '查看全部' : '已拥有'} {Object.values(p.inventory).filter(Boolean).length}/
+              {shop.length}
             </button>
+          </div>
+          <div className="tabs">
+            {shelves.map(({ name }, i) => (
+              <button key={name} aria-pressed={shelf === i} onClick={() => setShelf(i)}>
+                {name}
+              </button>
+            ))}
           </div>
           <section className="shelf">
             {items.map((it) => {
               const has = !!p.inventory[it.id]
+              const level = a.config.game.buildings[it.id as keyof typeof a.config.game.buildings][0]
               return (
                 <article key={it.id}>
                   <Icon name={it.id as IconName} />
                   <h3>{it.name}</h3>
+                  <span>拥有 {p.inventory[it.id] ?? 0}</span>
                   <small>
-                    {descriptions[it.id]} ·{' '}
-                    {a.config.game.buildings[it.id as keyof typeof a.config.game.buildings][0].power}&nbsp;电
+                    {level.description} · {level.power} 电
                   </small>
                   <b>
                     <Icon name="coin" />
@@ -97,8 +130,33 @@ export function Shop({ archive: a, back, tell, coins }: ScreenProps & { coins: b
                 </article>
               )
             })}
+            {!owned &&
+              shelves[shelf].locked.map(([name, price, desc]) => (
+                <article key={name}>
+                  <Icon name="lock" />
+                  <h3>{name}</h3>
+                  <span>拥有 {name === '修勾魔盒' ? '0/20' : '0'}</span>
+                  <small>{desc}</small>
+                  <b>{price}</b>
+                  <span>暂未开放</span>
+                  {name === '修勾魔盒' && (
+                    <button className="btn" onClick={() => setOdds(true)}>
+                      概率公示
+                    </button>
+                  )}
+                </article>
+              ))}
           </section>
-          {!items.length && <p>暂无已拥有道具</p>}
+          {showOdds && (
+            <Modal title="修勾魔盒概率公示" close={() => setOdds(false)}>
+              <ul className="odds">
+                {odds.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </Modal>
+          )}
+          {owned && !items.length && <p>暂无已拥有道具</p>}
           <p className="muted">蓝图永久有效，每种限购 1 份。进入经典地图后点空地，消耗电建造。</p>
         </>
       ) : tab === 1 ? (

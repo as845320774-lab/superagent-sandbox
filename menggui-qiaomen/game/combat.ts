@@ -1,5 +1,5 @@
 import type { Game, GameConfig, Ghost, Player } from './types'
-import { ghostRoute, layout, pathLength, pointOnPath, type Point } from './layout'
+import { route, layout, pathLength, pointOnPath, type Point } from './layout'
 
 // Mulberry32，房间分配、目标和换目标决策共用种子，便于按输入复现。
 export function random(g: Game): number {
@@ -10,15 +10,15 @@ export function random(g: Game): number {
   return ((x ^ (x >>> 14)) >>> 0) / 4294967296
 }
 
-// 门在宿舍楼平面图上的坐标（格）。阵容与位置来自 game/layout.ts：3 列 × 4 行，门开向上/下走廊。
+// 门在宿舍楼平面图上的坐标（格）。
 export function doorPos(c: GameConfig, p: Player) {
-  const room = layout(c.rooms).rooms.find((r) => r.id === p.room)
-  return room ? { x: room.doorX, y: room.doorY } : { ...layout(c.rooms).spawn }
+  const room = layout(c.floor).rooms.find((r) => r.id === p.room)
+  return room ? { x: room.doorX, y: room.doorY } : { ...layout(c.floor).spawn }
 }
 
 // 房间内第 slot 格的中心坐标（格），用于炮台射程判定。
 export function slotPos(c: GameConfig, roomId: string, slot: number): Point {
-  const room = layout(c.rooms).rooms.find((r) => r.id === roomId)
+  const room = layout(c.floor).rooms.find((r) => r.id === roomId)
   const cell = room?.cells[slot]
   if (!room || !cell) return { x: 0, y: 0 }
   return { x: room.x + cell.col + 0.5, y: room.y + cell.row + 0.5 }
@@ -29,13 +29,14 @@ function routeOf(g: Game, phase: 'approach' | 'retreat'): Point[] {
   const h = g.ghost
   const target = h.target != null ? g.players[h.target] : null
   if (!target?.room) return [{ x: h.x, y: h.y }]
-  const home = layout(g.config.rooms).spawns[h.home] ?? layout(g.config.rooms).spawn
-  return ghostRoute(g.config.rooms, { x: h.x, y: h.y }, target.room, phase, home)
+  const map = layout(g.config.floor)
+  const dest = phase === 'approach' ? doorPos(g.config,target) : map.spawns[h.home]
+  return route(map,{x:h.x,y:h.y},dest)
 }
 
 export function newGhost(c: GameConfig): Ghost {
   const hp = c.ghostLevels[0].hp
-  const spawn = layout(c.rooms).spawns[0]
+  const spawn = layout(c.floor).spawns[0]
   return {
     phase: 'waiting',
     target: null,
@@ -52,6 +53,7 @@ export function newGhost(c: GameConfig): Ghost {
     nextThinkMs: 0,
     slowDelayMs: 0,
     home: 0,
+    path: [],
     barbAtMs: -1,
     x: spawn.x,
     y: spawn.y,
@@ -86,10 +88,14 @@ function startTravel(g: Game, phase: 'retreat' | 'approach') {
   h.slowDelayMs = 0
   h.barbAtMs = -1
   // 首次出没时在四个出生点里随机选一个；之后回血、换目标都从同一个出生点出发。
-  if (phase === 'approach' && h.phase === 'waiting') h.home = Math.floor(random(g) * layout(g.config.rooms).spawns.length)
+  if (phase === 'approach' && h.phase === 'waiting') {
+    const homes = layout(g.config.floor).spawns
+    h.home = Math.floor(random(g) * homes.length)
+    Object.assign(h, homes[h.home])
+  }
   h.phase = phase
   h.phaseStartMs = g.elapsedMs
-  const path = routeOf(g, phase)
+  const path = h.path = routeOf(g, phase)
   h.x = path[0].x
   h.y = path[0].y
   const steps = Math.ceil((pathLength(path) * 1000) / g.config.speed / g.config.tickMs)
@@ -104,7 +110,7 @@ function thinkMs(g: Game) {
 // 沿走廊折线匀速前进；到达门前才开始挠门，撤退时原路返回出生点。
 function move(g: Game) {
   const h = g.ghost
-  const path = routeOf(g, h.phase === 'retreat' ? 'retreat' : 'approach')
+  const path = h.path
   const t = Math.min(1, Math.max(0, (g.elapsedMs - h.phaseStartMs) / Math.max(1, h.travelMs)))
   const at = pointOnPath(path, t * pathLength(path))
   h.x = at.x
