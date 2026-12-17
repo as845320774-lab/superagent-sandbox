@@ -34,6 +34,11 @@ export const gameConfig = {
   autoAssignOnTimeout: false,
   rooms: roomSpecs,
   roomIds: roomSpecs.map((r) => r.id),
+  // 兼容旧版缓存页面（service worker 仍缓存着旧 app.js 时，会用这三个字段分配房间槽位和算门位）。
+  // 新代码不再读取它们，仅用于旧页面在新服务端配置下不崩溃；待旧缓存清空后可删除。
+  columns: 4,
+  rows: 4,
+  roomSpacing: 2,
   crossRoom: false,
   repairMs: 3000, // FR-IN-19，U：每次恢复 1/5
   repairFraction: 0.2,

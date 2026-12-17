@@ -4,7 +4,10 @@ const cacheName = prefix + '__HASH__'
 const shell = ['/', '/index.html', '/app.css', '/app.js']
 self.addEventListener('install', (e) =>
   e.waitUntil(
-    caches.open(cacheName).then((c) => c.addAll(shell.map((path) => new Request(path, { cache: 'reload' })))),
+    caches
+      .open(cacheName)
+      .then((c) => c.addAll(shell.map((path) => new Request(path, { cache: 'reload' }))))
+      .then(() => self.skipWaiting()),
   ),
 )
 self.addEventListener('activate', (e) =>

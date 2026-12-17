@@ -18,7 +18,11 @@ const archive = new Archive({
 })
 void archive.start()
 window.addEventListener('online', () => void archive.sync())
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/offline.js').catch(() => {})
+if ('serviceWorker' in navigator)
+  navigator.serviceWorker
+    .register('/offline.js', { updateViaCache: 'none' })
+    .then((r) => r.update())
+    .catch(() => {})
 
 type Screen = 'home' | 'map' | 'battle' | 'end' | 'dressing' | 'ranking' | 'shop' | 'coins' | 'settings' | 'notice'
 type Nav = { go: (screen: Screen) => void; tell: (text: string) => void }
