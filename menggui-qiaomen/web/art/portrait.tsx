@@ -40,7 +40,7 @@ function Pupils({who,pose,eye}:{who:number,pose:Pose,eye:string}) {
       <ellipse cx="34" cy="79" rx="9" ry="4.5" opacity=".46" fill="#f9797d"/>
       <path d="M31 78L30 81M35 78L34 81M39 78L38 81" stroke="#c46162" strokeWidth="1.3" opacity=".6"/>
       {worried && <path d="M34 60Q40 61 48 56" stroke={ink} strokeWidth="2" fill="none"/>}
-      {pose==='sleep' || (pose==='win' && side) || (who===4 && side && !worried)
+      {worried ? <path d="M35 61L50 76M50 61L35 76" stroke={ink} strokeWidth="6"/> : pose==='sleep' || (pose==='win' && side) || (who===4 && side && !worried)
         ? <path d={pose==='sleep'?'M33 69Q40 77 50 70':'M33 72Q37 60 50 69'} fill="none" stroke={ink} strokeWidth="4"/>
         : <g transform={worried?'translate(0 -8) scale(1 1.11)':stern||who===3?'translate(0 20) scale(1 .72)':undefined}>
           <ellipse cx="43" cy="69" rx="10" ry="10.5" fill="white"/>

@@ -8,7 +8,7 @@ function room(funded = false) {
     g.players[0].gold = 1_000_000
     g.players[0].power = 1_000_000
   }
-  assert.equal(chooseRoom(g, 'C1'), '')
+  assert.equal(chooseRoom(g, '10_11'), '')
   return g
 }
 
@@ -31,7 +31,7 @@ test('入住房间前不产出、不扣款，选房互斥，开局资源和一�
   const g = createGame(1, c)
   c.buildings.door[0].hp = 90
   const p = g.players[0]
-  assert.equal(g.config.roomIds.join(' '), 'A1 A2 A3 A4 B1 B2 B3 B4 C1 C2 C3 C4')
+  assert.equal(g.config.roomIds.length, 12)
   assert.equal(g.players.length, 6)
   tick(g, 50)
   reject(g, build('at'), /上床/)
@@ -42,7 +42,7 @@ test('入住房间前不产出、不扣款，选房互斥，开局资源和一�
   const free = g.config.roomIds.find((id) => id !== g.players[1].room)!
   assert.equal(chooseRoom(g, free), '')
   assert.deepEqual([p.doorHp, p.door.level, p.slots[0]?.level, p.locked], [60, 1, 1, true])
-  assert.ok(chooseRoom(g, 'A2'))
+  assert.ok(chooseRoom(g, '18_7'))
   assert.equal(p.room, free)
   tick(g, 9)
   assert.equal(p.gold, 0)
@@ -55,14 +55,14 @@ test('锁门后才能建造：进入房间但未锁门时拒绝一切建造、�
   const p = g.players[0]
   p.gold = 1_000_000
   p.power = 1_000_000
-  p.room = 'A1' // 已进房但还没上床，房门未上锁
+  p.room = '10_11' // 已进房但还没上床，房门未上锁
   assert.equal(p.locked, false)
   reject(g, build('at'), /锁门/)
   reject(g, build('game'), /锁门/)
   reject(g, upgrade(-1), /锁门/)
   reject(g, repair, /锁门/)
   p.room = null
-  assert.equal(chooseRoom(g, 'A1'), '')
+  assert.equal(chooseRoom(g, '10_11'), '')
   assert.equal(p.locked, true)
   run(g, build('at'))
 })
@@ -101,7 +101,7 @@ test('金币、电与位置校验失败无副作用，不能建造第二张床�
   reject(g, build('at'), /金币不足/)
   reject(g, build('mine'), /闪电不足/)
   reject(g, build('game'), /金币不足/)
-  reject(g, build('at', 16), /位置无效/)
+  reject(g, build('at', g.players[0].slots.length), /位置无效/)
   reject(g, build('game', 0), /已有/)
   reject(g, build('bed'), /不可建造/)
   reject(g, build('door'), /不可建造/)
@@ -206,17 +206,21 @@ test('顶配游戏机和钻石矿单房上限 1，拆掉亦需等待原有 60 �
   }
 })
 
-test('修复等待三秒，每次五分之一，升级立即回满并清除修复计时', () => {
+test('手动修复五秒内分二十次回复一半，冷却二十秒，升级立即回满', () => {
   const g = room(true),
     p = g.players[0]
   reject(g, repair, /满血/)
   p.doorHp = 2
   run(g, repair)
   reject(g, repair, /修复中/)
-  tick(g, 29)
+  tick(g, 2)
   assert.equal(p.doorHp, 2)
   tick(g)
-  assert.equal(p.doorHp, 12)
+  assert.equal(p.doorHp, 3.25)
+  tick(g, 47)
+  assert.equal(p.doorHp, 27)
+  reject(g, repair, /冷却中 · 15秒/)
+  tick(g, 150)
   run(g, repair)
   run(g, upgrade(-1))
   assert.deepEqual([p.doorHp, p.repairEndMs], [80, 0])

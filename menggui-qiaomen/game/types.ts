@@ -1,6 +1,8 @@
+import type { Point } from './layout'
 import type { gameConfig } from './config'
 
-export type Device = 'repair' | 'smoney' | 'ice' | 'barb'
+import type classic from '../shared/classic.json'
+export type Device = keyof typeof classic.extras
 export type Kind = 'bed' | 'door' | 'at' | 'game' | 'mine' | Device
 export type Level = {
   name: string
@@ -27,7 +29,9 @@ export type GameConfig = typeof gameConfig
 export interface Building {
   kind: Kind
   level: number
+  shieldHp?: number
   cycleStartMs: number
+  shotCarry?: number
   lastShotMs: number
   lastYieldMs: number
 }
@@ -42,6 +46,12 @@ export interface Player {
   doorHp: number
   door: Building
   slots: (Building | null)[]
+  pendingGold: number
+  boxes: number
+  shieldUntil: number
+  shieldUsed: boolean
+  firstMatch: boolean
+  repairReadyMs: number
   repairEndMs: number
   cooldowns: Record<string, number>
   inventory: Record<string, number>
@@ -61,7 +71,15 @@ export interface Ghost {
   lastHitMs: number
   lastHealMs: number
   nextThinkMs: number
+  attackScale: number
+  rageUntil: number
+  rageReady: number
+  beforeRage: number
+  frozenUntil: number
+  slowUntil: number
   slowDelayMs: number
+  home: number
+  path: Point[]
   barbAtMs: number
   x: number
   y: number
@@ -77,13 +95,16 @@ export interface Game {
   reason: 'timeout' | 'breach' | 'dawn' | 'kill' | null
   players: Player[]
   ghost: Ghost
+  furniture: Record<string, { kind: string; slot: number }>
+  walkers: { pos: Point; path: Point[]; target: string; since: number }[]
 }
 
-// slot -1 表示门，0 为左上角床，余下格子按行排序。
+// slot -1 表示门，0 为配置床位，余下格子按行排序。
 export interface Command {
   action: 'build' | 'upgrade' | 'sell' | 'repair'
   slot: number
   kind?: Kind
+  level?: number
 }
 
 export interface Quote {

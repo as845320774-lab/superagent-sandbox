@@ -2,28 +2,19 @@ import {
   memo,
   useEffect,
   useReducer,
+  useState,
   useRef,
   type CSSProperties,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react'
 import { sound } from './sound'
-import { xpNeeded, quote, type Kind, type Game } from '../game'
+import { act, repairScale, menu, xpNeeded, quote, type Kind, type Game } from '../game'
 import { type Session } from './session'
-import { Icon, Modal } from './ui'
-import { builds, devices, details, effect, getTime, ghostStatus, lineNames, shortcuts } from './viewModel'
-import {
-  centerOf,
-  doorOf,
-  ROOM_H,
-  ROOM_W,
-  rooms,
-  SPAWN,
-  TILE,
-  WORLD_H,
-  WORLD_W,
-  type RoomRect,
-} from './world'
+import { Icon, Modal, symbols, type IconName } from './ui'
+import { details, effect, getTime, lineNames, shortcuts } from './viewModel'
+import { centerOf, getMap, TILE, type MapGeo, type Point, type RoomGeo } from './world'
 import { Building, Hero, Ghost } from './art'
 import { type Profile, metaConfig } from '../shared'
 import './battle.css'
@@ -31,17 +22,12 @@ import './world.css'
 
 type Controls = { s: Session; draw: () => void; tell: (msg: string) => void }
 type Props = { s: Session; profile: Profile; tell: Controls['tell']; finish: () => void; quit: () => void }
-// 大地图相机：x/y 是视口左上角在世界里的像素位置；follow 时跟随玩家；focus 是最近查看的玩家下标。
+// 夜战相机：x/y 是视口左上角在房间视图（TILE=48）里的像素位置；follow 时跟随玩家；focus 是最近查看的玩家下标。
 type Cam = { x: number; y: number; follow: boolean; focus: number | null }
 // 选房阶段的输入：虚拟摇杆 + WASD/方向键。
 type Input = { jx: number; jy: number; keys: Set<string>; stick: number | null }
 
-const WORLD_PX = { w: WORLD_W * TILE, h: WORLD_H * TILE }
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
-const lerp = (a: { x: number; y: number }, b: { x: number; y: number }, t: number) => ({
-  x: a.x + (b.x - a.x) * t,
-  y: a.y + (b.y - a.y) * t,
-})
 const person = (i: number, who: number) => (i === 0 ? who : i <= who ? i - 1 : i)
 const face = (i: number, p: Profile) => (
   <Hero who={person(i, p.selectedCharacter)} skin={i === 0 ? p.selectedSkins[p.selectedCharacter] : 0} />
@@ -59,25 +45,35 @@ const Asset = memo(function Asset({ kind, level = 1 }: { kind: Kind; level?: num
     case 'barb':
       return <Icon name={kind} />
     default:
-      return <Building kind={kind} level={level} />
+      if (Object.hasOwn(symbols, kind)) return <Icon name={kind as IconName} />
+      if (['at', 'door', 'bed', 'game', 'mine'].includes(kind)) return <Building kind={kind} level={level} />
+      if (['doubleAt', 'frogAt', 'gatling', 'quirkyGunAt', 'mechlhxq'].includes(kind))
+        return <Building kind="at" level={level} />
+      if (['dogtailgrass', 'bigdogtailgrass', 'grave', 'watchtower', 'entrapment'].includes(kind))
+        return <Fixture kind={kind + '_1'} />
+      return (
+        <i aria-hidden className="itemGlyph">
+          {lineNames[kind].slice(0, 2)}
+        </i>
+      )
   }
 })
 const StillFace = memo(function StillFace({ i, p }: { i: number; p: Profile }) {
   return face(i, p)
 })
 
-function clampCam(cam: Cam, el: HTMLElement | null) {
+function clampCam(cam: Cam, el: HTMLElement | null, map: MapGeo) {
   const w = el?.clientWidth ?? 0,
     h = el?.clientHeight ?? 0
-  cam.x = clamp(cam.x, 0, Math.max(0, WORLD_PX.w - w))
-  cam.y = clamp(cam.y, 0, Math.max(0, WORLD_PX.h - h))
+  cam.x = clamp(cam.x, 0, Math.max(0, map.width * TILE - w))
+  cam.y = clamp(cam.y, 0, Math.max(0, map.height * TILE - h))
 }
-function centerCam(cam: Cam, el: HTMLElement | null, wx: number, wy: number) {
+function centerCam(cam: Cam, el: HTMLElement | null, map: MapGeo, wx: number, wy: number) {
   const w = el?.clientWidth ?? 0,
     h = el?.clientHeight ?? 0
   cam.x = wx * TILE - w / 2
   cam.y = wy * TILE - h / 2
-  clampCam(cam, el)
+  clampCam(cam, el, map)
 }
 function direction(input: Input) {
   let x = input.jx,
@@ -94,48 +90,46 @@ function direction(input: Input) {
   }
   return { x, y }
 }
-// 猎梦者的画面位置：在出生点与目标房门外之间沿直线往返。
-function ghostPos(g: Game) {
-  const h = g.ghost
-  const target = h.target != null ? g.players[h.target] : null
-  const rect = target?.room ? rooms(g.config.roomIds).find((r) => r.id === target.room) : undefined
-  const door = rect ? doorOf(rect) : SPAWN
-  const t = clamp((g.elapsedMs - h.phaseStartMs) / Math.max(1, h.travelMs), 0, 1)
-  if (h.phase === 'approach') return lerp(SPAWN, door, t)
-  if (h.phase === 'retreat') return lerp(door, SPAWN, t)
-  if (h.phase === 'attack') return door
-  return SPAWN
-}
 
-function Prepare({ s, profile, draw }: Controls & { profile: Profile }) {
-  const count = s.ready.filter(Boolean).length
+function Prepare({ s, profile, draw, quit }: Pick<Props, 'profile' | 's' | 'quit'> & { draw: () => void }) {
   return (
-    <section className="prepare" aria-label="准备阶段">
-      <h2>准备阶段</h2>
-      <p>所有玩家准备后进入宿舍楼，开始 30 秒选房</p>
-      <div className="readyGrid">
-        {s.game.players.map((_, i) => (
-          <div key={i} className={'readyCard' + (s.ready[i] ? ' is-ready' : '')}>
-            <span className="readyFace">
-              <StillFace i={i} p={profile} />
-            </span>
-            <b>{i === 0 ? '我' : metaConfig.characters[person(i, profile.selectedCharacter)].name}</b>
-            <small>{s.ready[i] ? '已准备' : '准备中…'}</small>
-          </div>
-        ))}
+    <section className="prepare" aria-label="普通模式">
+      <button className="matchBack" aria-label="返回" onClick={quit}>
+        <Icon name="back" />
+      </button>
+      <h2>普通模式</h2>
+      <p>匹配中 {s.seconds}s</p>
+      <div className="hunterSlot">
+        猎梦者<span className="readyFace">?</span>????
       </div>
-      <p className="readyCount">
-        已准备 {count} / {s.ready.length}
-      </p>
+      <strong>VS</strong>
+      <div className="readyGrid">
+        {[1, 0, 2, 3, 4, 5].map((i) => {
+          const known = i === 0 || s.ready[i]
+          const who = person(i, profile.selectedCharacter)
+          return (
+            <div className={'readyCard' + (i === 0 ? ' self' : '')} key={i}>
+              <span className="readyFace">
+                {known ? (
+                  <Hero who={who} pose="stand" skin={i === 0 ? profile.selectedSkins[who] : 0} />
+                ) : (
+                  '?'
+                )}
+              </span>
+              {i === 0 ? '自己' : known ? s.titles[i].name : '????'}
+            </div>
+          )
+        })}
+      </div>
       <button
-        className="btn mint readyBtn"
+        className="readyBtn"
         disabled={s.ready[0]}
         onClick={() => {
           s.readyUp()
           draw()
         }}
       >
-        {s.ready[0] ? '等待队友准备…' : '准备'}
+        {s.ready[0] ? '已准备' : '准 备'}
       </button>
     </section>
   )
@@ -150,7 +144,7 @@ function Hud({
 }: Controls & { profile: Profile; cam: Cam; look: (index: number) => void }) {
   const { game: g, me } = s,
     { ghost: h } = g
-  const time = s.stage === 'prepare' ? { label: '准备', time: '--:--' } : getTime(g)
+  const time = getTime(g)
   const need = xpNeeded(g)
   const max = g.config.buildings.door[me.door.level - 1].hp
   return (
@@ -164,10 +158,10 @@ function Hud({
             draw()
           }}
         >
-          <Icon name="pause" />
+          <Icon name="back" />
         </button>
         <b>
-          <Icon name="gold" />
+          {me.room ? <Icon name="gold" /> : <span className="goldG">G</span>}
           <span className="sr">金币</span>
           <span data-value="gold">{me.gold}</span>
         </b>
@@ -176,32 +170,36 @@ function Hud({
           <span className="sr">电</span>
           <span data-value="power">{me.power}</span>
         </b>
-        <strong>
-          <small>{time.label}</small> <time>{time.time}</time>
-        </strong>
-      </div>
-      <div className="bars">
-        <div className={me.doorHp < max * 0.3 ? 'danger' : ''}>
-          <span>
-            <Asset kind="door" level={me.door.level} />
-          </span>
-          <b>{me.room || '我的'} 门</b>
+        {me.room && (
           <strong>
-            {Math.floor(me.doorHp)}/{max}
+            <small>{time.label}</small> <time>{time.time}</time>
           </strong>
-          <Meter hp={me.doorHp} max={max} />
-        </div>
-        <div title={need ? '猎梦者经验 ' + h.xp + '/' + need : '猎梦者已满级'}>
-          <span>
-            <Ghost />
-          </span>
-          <b>猎梦者</b>
-          <strong>
-            {Math.ceil(h.hp)}/{h.maxHp}
-          </strong>
-          <Meter hp={h.hp} max={h.maxHp} />
-        </div>
+        )}
       </div>
+      {me.room && (
+        <div className="bars">
+          <div className={me.doorHp < max * 0.3 ? 'danger' : ''}>
+            <span>
+              <Asset kind="door" level={me.door.level} />
+            </span>
+            <b>我的门</b>
+            <strong>
+              {Math.floor(me.doorHp)}/{max}
+            </strong>
+            <Meter hp={me.doorHp} max={max} />
+          </div>
+          <div title={need ? '猎梦者经验 ' + h.xp + '/' + need : '猎梦者已满级'}>
+            <span>
+              <Ghost />
+            </span>
+            <b>猎梦者 Lv.{h.level}</b>
+            <strong>
+              {Math.ceil(h.hp)}/{h.maxHp}
+            </strong>
+            <Meter hp={h.hp} max={h.maxHp} />
+          </div>
+        </div>
+      )}
       <nav aria-label="切换房间" className="team">
         {g.players.map((p, i) => (
           <button
@@ -209,58 +207,152 @@ function Hud({
             className={(cam.focus === i ? 'selected ' : '') + (h.target === i ? 'hunted' : '')}
             aria-label={
               (i === 0 ? '我的房间' : metaConfig.characters[person(i, profile.selectedCharacter)].name) +
-              (p.room || '选房中')
+              (p.room ? '已入住' : '选房中')
             }
-            disabled={!p.room || !p.alive}
+            disabled={!p.room || !p.alive || !me.room}
             onClick={() => look(i)}
           >
             <StillFace i={i} p={profile} />
-            <small>{!p.alive ? '已淘汰' : p.room || '选房中'}</small>
-            {i === 0 && <em>我</em>}
+            {me.room && <small>{!p.alive ? '已淘汰' : i === 0 ? '自己' : s.titles[i].name}</small>}
+            {i === 0 && !me.room && <em>你</em>}
             {h.target === i && <i>!</i>}
           </button>
         ))}
       </nav>
-      <div className="mission">
-        <i>◆</i>
-        {!me.room ? '移动角色进入空房，上床并锁门' : '击败猎梦者或抵御至天亮'}
-        <b>未完成</b>
-      </div>
+      {s.mission && (
+        <div className="mission">
+          <span>{s.task === 0 ? '1. 猎梦者来了，进入一间空房间，上床' : s.mission}</span>
+          {s.canClaim ? (
+            <button
+              className="claim"
+              onClick={() => {
+                s.claim()
+                draw()
+              }}
+            >
+              领取
+            </button>
+          ) : (
+            <b>未完成</b>
+          )}
+        </div>
+      )}
     </header>
   )
 }
 
-function MapRoom({
-  s,
-  profile,
-  draw,
-  room,
-  owner,
-}: Controls & { profile: Profile; room: RoomRect; owner: number }) {
+// 静态地形与动态角色分层，移动镜头时无需重绘全部地砖。
+const Terrain = memo(function Terrain({ map }: { map: MapGeo }) {
+  return (
+    <div aria-hidden className="terrain">
+      {map.tiles.flatMap((row, y) =>
+        row.map((code, x) =>
+          code === 0 ? null : (
+            <i
+              key={y * map.width + x}
+              className={map.owner[y][x] ? 'floorTile' : 'wallTile'}
+              style={{ left: x * TILE, top: y * TILE }}
+            />
+          ),
+        ),
+      )}
+    </div>
+  )
+})
+
+function Fixture({ kind }: { kind: string }) {
+  if (kind.includes('grass')) return <span className="plant">🪴</span>
+  if (kind === 'ice_1') return <span className="fridge" aria-label="冰箱" />
+  if (kind === 'grave_1') return <span className="grave">†</span>
+  if (kind === 'game_1')
+    return (
+      <span className="consoleDesk">
+        <Asset kind="game" />
+      </span>
+    )
+  if (kind === 'repair_1') return <Asset kind="repair" />
+  if (kind === 'entrapment_1') return <span className="trap">🪤</span>
+  if (kind === 'watchtower_1') return <span>🗼</span>
+  return <Asset kind="at" />
+}
+
+const Vacant = memo(function Vacant({ room, prop }: { room: RoomGeo; prop: Session['furniture'][number] }) {
+  const cell = room.cells[prop.slot]
+  return (
+    <>
+      <div
+        className="fitting bunkBed"
+        style={{ left: room.bed.x * TILE, top: room.bed.y * TILE }}
+        aria-label="床"
+      >
+        <i />
+      </div>
+      <div
+        className="fitting prop"
+        data-kind={prop.kind}
+        style={{ left: (room.x + cell.col + 0.5) * TILE, top: (room.y + cell.row + 0.5) * TILE }}
+      >
+        <Fixture kind={prop.kind} />
+      </div>
+      <div
+        className={'fitting openDoor' + (prop.kind === 'ice_1' ? ' icy' : '')}
+        style={{ left: room.doorX * TILE, top: room.doorY * TILE, rotate: room.rotation + 'deg' }}
+        aria-label={prop.kind === 'ice_1' ? '冰门' : '房门'}
+      >
+        <span />
+        {prop.kind === 'ice_1' && <i className="keyMark" />}
+      </div>
+      <span
+        className="fitting guide"
+        style={{
+          left: (room.doorX * 0.42 + room.outside.x * 0.58) * TILE,
+          top: (room.doorY * 0.42 + room.outside.y * 0.58) * TILE,
+          rotate: room.rotation - 90 + 'deg',
+        }}
+      >
+        ❯❯
+      </span>
+    </>
+  )
+})
+
+// 夜战视图：每间房按自己的格数显示可建造格子与房门，只有自己的房间可点。
+function BattleRoom({ s, profile, draw, room }: Controls & { profile: Profile; room: RoomGeo }) {
   const { game: g } = s
   const h = g.ghost
+  const owner = g.players.findIndex((p) => p.room === room.id)
   const mine = owner === 0
   const locked = mine && s.me.locked
   const p = owner >= 0 ? g.players[owner] : null
   const player = person(owner < 0 ? 0 : owner, profile.selectedCharacter)
-  const doorHit = owner >= 0 && h.target === owner && h.phase === 'attack' && h.lastAttackMs >= 0 && g.elapsedMs - h.lastAttackMs < 300
-  const badge = room.id + ' · ' + (owner < 0 ? '空房' : mine ? '我的房间' : metaConfig.characters[person(owner, profile.selectedCharacter)].name)
+  const doorHit =
+    owner >= 0 &&
+    h.target === owner &&
+    h.phase === 'attack' &&
+    h.lastAttackMs >= 0 &&
+    g.elapsedMs - h.lastAttackMs < 300
+
   return (
     <section
       className={'mapRoom' + (owner >= 0 ? ' taken' : '') + (mine ? ' mine' : '') + (locked ? ' locked' : '')}
-      style={{ left: room.x * TILE, top: room.y * TILE, width: ROOM_W * TILE, height: ROOM_H * TILE }}
-      aria-label={room.id + ' 房间'}
+      style={{ left: room.x * TILE, top: room.y * TILE, width: room.cols * TILE, height: room.rows * TILE }}
+      aria-label={mine ? '我的房间' : s.titles[owner].name + '的房间'}
     >
-      <span className="roomBadge">{badge}</span>
-      <div className="mapTiles">
-        {Array.from({ length: ROOM_W * ROOM_H }, (_, i) => {
-          const b = p ? p.slots[i] : i === 0 ? { kind: 'bed' as Kind, level: 1, cycleStartMs: 0, lastShotMs: -1, lastYieldMs: -1 } : null
+      <div
+        className="mapTiles"
+        style={{
+          gridTemplateColumns: `repeat(${room.cols}, 1fr)`,
+          gridTemplateRows: `repeat(${room.rows}, 1fr)`,
+        }}
+      >
+        {room.cells.map((cell, i) => {
+          const b = p
+            ? p.slots[i]
+            : i === 0
+              ? { kind: 'bed' as Kind, level: 1, cycleStartMs: 0, lastShotMs: -1, lastYieldMs: -1 }
+              : null
           const recent = b && b.lastShotMs >= 0 && g.elapsedMs - b.lastShotMs < 300
-          const output =
-            b &&
-            (b.kind === 'bed' || b.kind === 'game' || b.kind === 'mine') &&
-            b.lastYieldMs > 0 &&
-            g.elapsedMs - b.lastYieldMs < 400
+          const output = b && b.lastYieldMs > 0 && g.elapsedMs - b.lastYieldMs < 400
           const level = b && g.config.buildings[b.kind][b.level - 1]
           return (
             <button
@@ -268,7 +360,10 @@ function MapRoom({
               disabled={!locked}
               aria-hidden={mine ? undefined : true}
               tabIndex={mine ? undefined : -1}
-              className={'tile mapTile ' + (b ? 'built ' : '') + (mine && s.site?.slot === i ? 'selected ' : '')}
+              className={
+                'tile mapTile ' + (b ? 'built ' : '') + (mine && s.site?.slot === i ? 'selected ' : '')
+              }
+              style={{ gridColumn: cell.col + 1, gridRow: cell.row + 1 }}
               onClick={() => {
                 s.open(i)
                 draw()
@@ -294,8 +389,8 @@ function MapRoom({
                       className="laser"
                       style={
                         {
-                          '--x': (1.5 - (i % 4)) * 100 + '%',
-                          '--y': (4.75 - Math.floor(i / 4)) * 100 + '%',
+                          '--x': (h.x - (room.x + cell.col + 0.5)) * TILE + 'px',
+                          '--y': (h.y - (room.y + cell.row + 0.5)) * TILE + 'px',
                         } as CSSProperties
                       }
                     />
@@ -315,7 +410,13 @@ function MapRoom({
       </div>
       {p && (
         <button
-          className={'mapGate' + (doorHit ? ' ouch' : '') + (mine && s.site?.slot === -1 ? ' selected' : '')}
+          style={{ left: (room.doorX - room.x) * TILE, top: (room.doorY - room.y) * TILE }}
+          className={
+            'mapGate ' +
+            (p.slots.some((b) => b?.kind === 'ice') ? ' frozenGate ' : '') +
+            (doorHit ? ' ouch' : '') +
+            (mine && s.site?.slot === -1 ? ' selected' : '')
+          }
           disabled={!locked}
           aria-hidden={mine ? undefined : true}
           tabIndex={mine ? undefined : -1}
@@ -326,7 +427,9 @@ function MapRoom({
           aria-label={'门 ' + p.door.level + '级'}
         >
           <Asset kind="door" level={p.door.level} />
-          <small>{p.repairEndMs ? '修复中' : p.door.level + '级'}</small>
+          <small>
+            {p.shieldUntil > g.elapsedMs ? '无敌' : p.repairEndMs ? '修复中' : p.door.level + '级'}
+          </small>
           {mine && <Meter hp={p.doorHp} max={g.config.buildings.door[p.door.level - 1].hp} />}
         </button>
       )}
@@ -334,20 +437,28 @@ function MapRoom({
   )
 }
 
-function GhostSprite({ g }: { g: Game }) {
+function GhostSprite({ g, tile }: { g: Game; tile: number }) {
   const h = g.ghost
   // 选房倒计时结束前猎梦者尚未出没，不显示在出生点。
   if (h.phase === 'dead' || h.phase === 'waiting') return null
-  const pos = ghostPos(g)
   const recent = h.lastAttackMs >= 0 && g.elapsedMs - h.lastAttackMs < 400
   return (
     <div
       className={'mapGhost ' + h.phase + (recent ? ' strike' : '')}
-      style={{ left: pos.x * TILE, top: pos.y * TILE }}
+      style={{ left: h.x * tile, top: h.y * tile }}
       aria-label="猎梦者"
     >
       <span>
-        猎梦者 Lv.{h.level}
+        猎梦者 Lv.{h.level}{' '}
+        {h.frozenUntil > g.elapsedMs
+          ? '受控'
+          : h.phase === 'heal'
+            ? '回血'
+            : h.phase === 'retreat'
+              ? '撤退'
+              : h.rageUntil > g.elapsedMs
+                ? '狂暴'
+                : ''}
         <Meter hp={h.hp} max={h.maxHp} />
       </span>
       <div>
@@ -363,29 +474,53 @@ function WorldMap({
   draw,
   tell,
   cam,
-  input,
   viewRef,
 }: Controls & {
   profile: Profile
   cam: RefObject<Cam>
-  input: RefObject<Input>
   viewRef: RefObject<HTMLDivElement | null>
 }) {
   const { game: g, me } = s
   const camera = cam.current!
-  const controls = input.current!
   const drag = useRef<{ id: number; x: number; y: number; camX: number; camY: number } | null>(null)
-  const inside = s.insideRoom
+  const dragged = useRef(false)
+  const map = getMap(g.config.floor)
+  const countdown = Math.ceil((g.config.prepareMs - g.elapsedMs) / 1000)
   const width = viewRef.current?.clientWidth ?? 0
   const height = viewRef.current?.clientHeight ?? 0
-  const offX = Math.max(0, (width - WORLD_PX.w) / 2)
-  const offY = Math.max(0, (height - WORLD_PX.h) / 2)
+  const picking = !me.room
 
-  // 拖动地面平移视野；自己房间的可点按钮与摇杆不参与拖动，其余房间的禁用格子仍可拖动。
+  const [scale, setScale] = useState(1)
+  const pinch = useRef<{ distance: number; scale: number } | null>(null)
+  const zoom = (picking ? width / (7.1 * TILE) || 1 : 1) * scale
+  const tile = TILE
+  const worldW = map.width * TILE,
+    worldH = map.height * TILE
+  const offX = picking ? width / 2 - camera.x * zoom : width / 2 - (camera.x + width / 2) * zoom
+  const offY = picking ? height * 0.48 - camera.y * zoom : height / 2 - (camera.y + height / 2) * zoom
+  const preview = (step: number, iceOnly = false) => {
+    const targets = map.rooms.filter((r) => s.available(r.id))
+    if (!targets.length) return
+    const icy = targets.find((r) => s.furniture[map.rooms.indexOf(r)].kind === 'ice_1')
+    const current = targets.findIndex((r) => r.bed.x * TILE === camera.x && r.bed.y * TILE === camera.y)
+    const room =
+      iceOnly && icy
+        ? icy
+        : current < 0
+          ? targets[step > 0 ? 0 : targets.length - 1]
+          : targets[(current + targets.length + step) % targets.length]
+    camera.follow = false
+    camera.x = room.bed.x * TILE
+    camera.y = room.bed.y * TILE
+    draw()
+  }
+
+  // 夜战视图拖动地面平移视野；自己房间的可点按钮与摇杆不参与拖动。
   const panDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if ((e.target as Element).closest('button:not(:disabled), .stick')) return
     if (e.pointerType === 'mouse' && e.button !== 0) return
     drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY, camX: camera.x, camY: camera.y }
+    dragged.current = false
     e.currentTarget.setPointerCapture(e.pointerId)
   }
   const panMove = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -396,45 +531,24 @@ function WorldMap({
     if (Math.abs(dx) + Math.abs(dy) > 4) {
       camera.follow = false
       camera.focus = null
+      dragged.current = true
     }
-    camera.x = d.camX - dx
-    camera.y = d.camY - dy
-    clampCam(camera, viewRef.current)
+    camera.x = d.camX - dx / zoom
+    camera.y = d.camY - dy / zoom
+    if (picking) {
+      camera.x = clamp(camera.x, 0, worldW)
+      camera.y = clamp(camera.y, 0, worldH)
+    } else clampCam(camera, viewRef.current, map)
     draw()
   }
   const panUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (drag.current?.id === e.pointerId) drag.current = null
   }
-
-  const stickAt = (e: ReactPointerEvent<HTMLDivElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    const max = r.width / 2 - 12
-    let dx = e.clientX - (r.left + r.width / 2)
-    let dy = e.clientY - (r.top + r.height / 2)
-    const len = Math.hypot(dx, dy)
-    if (len > max) {
-      dx *= max / len
-      dy *= max / len
-    }
-    controls.jx = dx / max
-    controls.jy = dy / max
-  }
-  const stickDown = (e: ReactPointerEvent<HTMLDivElement>) => {
-    controls.stick = e.pointerId
-    e.currentTarget.setPointerCapture(e.pointerId)
-    stickAt(e)
-    draw()
-  }
-  const stickMove = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (controls.stick !== e.pointerId) return
-    stickAt(e)
-    draw()
-  }
-  const stickUp = (e: ReactPointerEvent<HTMLDivElement>) => {
-    if (controls.stick !== e.pointerId) return
-    controls.stick = null
-    controls.jx = 0
-    controls.jy = 0
+  // FR-IN-04：点击空地收起建造/升级菜单；拖动镜头不触发。
+  const tapFloor = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (picking || dragged.current || !s.site) return
+    if ((e.target as Element).closest('button, .sheet')) return
+    s.site = null
     draw()
   }
 
@@ -442,58 +556,121 @@ function WorldMap({
     <div
       className="worldView"
       ref={viewRef}
+      onTouchStart={(e) => {
+        if (e.touches.length !== 2) return
+        const [a, b] = Array.from(e.touches)
+        drag.current = null
+        dragged.current = true
+        pinch.current = {
+          distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+          scale,
+        }
+      }}
+      onTouchMove={(e) => {
+        if (e.touches.length !== 2 || !pinch.current) return
+        const [a, b] = Array.from(e.touches)
+        setScale(
+          clamp(
+            (pinch.current.scale * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) /
+              pinch.current.distance,
+            0.6,
+            1.6,
+          ),
+        )
+      }}
+      onTouchEnd={() => (pinch.current = null)}
+      onTouchCancel={() => (pinch.current = null)}
       onPointerDown={panDown}
       onPointerMove={panMove}
       onPointerUp={panUp}
       onPointerCancel={panUp}
+      onClick={tapFloor}
     >
       <div
+        data-map={g.config.floor.id}
         className="world"
-        style={{
-          width: WORLD_PX.w,
-          height: WORLD_PX.h,
-          transform: `translate(${offX - camera.x}px, ${offY - camera.y}px)`,
-        }}
+        style={
+          {
+            width: worldW,
+            height: worldH,
+            transform: `translate(${offX}px, ${offY}px) scale(${zoom})`,
+            ['--tile' as string]: tile + 'px',
+          } as CSSProperties
+        }
       >
-        {rooms(g.config.roomIds).map((r) => (
-          <MapRoom key={r.id} s={s} profile={profile} draw={draw} tell={tell} room={r} owner={g.players.findIndex((p) => p.room === r.id)} />
-        ))}
-        <GhostSprite g={g} />
-        {s.stage === 'select' && !me.room && (
-          <div className="mapMe" style={{ left: s.avatar.x * TILE, top: s.avatar.y * TILE }} aria-label="我的角色">
-            <Hero who={profile.selectedCharacter} skin={profile.selectedSkins[profile.selectedCharacter]} pose="stand" />
-            <small>我</small>
-          </div>
+        <Terrain map={map} />
+        {map.rooms.map((r, i) =>
+          g.players.some((p) => p.room === r.id) ? (
+            <BattleRoom key={r.id} s={s} profile={profile} draw={draw} tell={tell} room={r} />
+          ) : (
+            <Vacant key={r.id} room={r} prop={s.furniture[i]} />
+          ),
         )}
+        <GhostSprite g={g} tile={tile} />
+        {picking &&
+          s.games === 0 &&
+          g.config.floor.guide.map(
+            ([row, col, angle], i) =>
+              (map.tiles[row][col] === 0 || map.owner[row][col]) &&
+              i === Math.floor(g.elapsedMs / 400) % g.config.floor.guide.length && (
+                <span
+                  key={i}
+                  className="fitting guide"
+                  style={{ left: (col + 0.5) * tile, top: (row + 0.5) * tile, rotate: angle - 90 + 'deg' }}
+                >
+                  ❯❯
+                </span>
+              ),
+          )}
+        {g.walkers.map((walker, i) => {
+          if (g.players[i].room) return null
+          const pos = i === 0 ? s.avatar : walker.pos
+          return (
+            <div
+              key={i}
+              className={'walker' + (i === 0 ? ' mapMe' : ' bot')}
+              style={{ left: pos.x * tile, top: pos.y * tile }}
+              aria-label={i === 0 ? '我的角色' : s.titles[i].name}
+            >
+              <Hero
+                who={person(i, profile.selectedCharacter)}
+                skin={i === 0 ? profile.selectedSkins[profile.selectedCharacter] : 0}
+                pose="stand"
+              />
+              <small style={{ color: s.titles[i].color }}>{s.titles[i].name}</small>
+              {i === 0 && camera.follow && <strong className="countdown">{countdown}</strong>}
+            </div>
+          )
+        })}
       </div>
-      <div className="mapTip" role="status">
-        {!me.room
-          ? '倒计时结束前：移动角色进入空房，上床并锁门'
-          : me.room + ' 已锁门 · 拖动屏幕或点队友头像查看其他房间'}
-      </div>
-      {s.stage === 'select' && !me.room && (
-        <div
-          className="stick"
-          aria-label="移动摇杆"
-          onPointerDown={stickDown}
-          onPointerMove={stickMove}
-          onPointerUp={stickUp}
-          onPointerCancel={stickUp}
-        >
-          <i style={{ transform: `translate(${controls.jx * 30}px, ${controls.jy * 30}px)` }} />
-        </div>
-      )}
-      {inside && (
-        <button
-          className="btn mint lie"
-          onClick={() => {
-            const error = s.enter(inside)
-            if (error) tell(error)
-            draw()
-          }}
-        >
-          上床并锁门
-        </button>
+      {picking && (
+        <>
+          {!camera.follow && <strong className="countdown pinned">{countdown}</strong>}
+          <button className="switchRoom prev" aria-label="上一间空房" onClick={() => preview(-1)}>
+            ❮❮❮
+          </button>
+          <button className="switchRoom next" aria-label="下一间空房" onClick={() => preview(1)}>
+            ❯❯
+          </button>
+          {map.rooms.some((r, i) => s.furniture[i].kind === 'ice_1' && s.available(r.id)) && (
+            <button className="icePreview" aria-label="查看冰门房间" onClick={() => preview(1, true)}>
+              ❄
+            </button>
+          )}
+          {!camera.follow && (
+            <button
+              className="btn backMe"
+              onClick={() => {
+                camera.follow = true
+                camera.x = s.avatar.x * TILE
+                camera.y = s.avatar.y * TILE
+                draw()
+              }}
+            >
+              回到角色
+            </button>
+          )}
+        </>
       )}
       {me.room && (camera.focus !== 0 || !camera.follow) && !s.game.paused && (
         <button
@@ -511,14 +688,84 @@ function WorldMap({
   )
 }
 
-function Dock({ s, draw, tell }: Controls) {
-  const { me, game: g } = s
+// 摇杆位于底部中央，指针离开圆盘后继续跟踪。
+function Joystick({ input, draw }: { input: RefObject<Input>; draw: () => void }) {
+  const controls = input.current!
+  const stickAt = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const max = r.width / 2 - 14
+    let dx = e.clientX - (r.left + r.width / 2)
+    let dy = e.clientY - (r.top + r.height / 2)
+    const len = Math.hypot(dx, dy)
+    if (len > max) {
+      dx *= max / len
+      dy *= max / len
+    }
+    controls.jx = dx / max
+    controls.jy = dy / max
+  }
+  const down = (e: ReactPointerEvent<HTMLDivElement>) => {
+    controls.stick = e.pointerId
+    e.currentTarget.setPointerCapture(e.pointerId)
+    stickAt(e)
+    draw()
+  }
+  const move = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (controls.stick !== e.pointerId) return
+    stickAt(e)
+    draw()
+  }
+  const up = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (controls.stick !== e.pointerId) return
+    controls.stick = null
+    controls.jx = 0
+    controls.jy = 0
+    draw()
+  }
+  return (
+    <div
+      className="stick"
+      aria-label="移动摇杆"
+      onPointerDown={down}
+      onPointerMove={move}
+      onPointerUp={up}
+      onPointerCancel={up}
+      onLostPointerCapture={up}
+    >
+      <i style={{ transform: `translate(${controls.jx * 28}px, ${controls.jy * 28}px)` }} />
+    </div>
+  )
+}
+
+function Dock({
+  s,
+  draw,
+  tell,
+  input,
+  look,
+}: Controls & { input: RefObject<Input>; look: (i: number) => void }) {
+  const { me } = s
   if (!me.locked)
     return (
-      <nav className="dock locked" aria-label="建造">
-        <span className="dockHint">进入空房并上床锁门后才能建造</span>
+      <nav className="movement" aria-label="移动">
+        <Joystick input={input} draw={draw} />
+        {s.insideRoom && (
+          <button
+            className="btn mint lie"
+            onClick={() => {
+              const msg = s.enter(s.insideRoom!)
+              if (msg) tell(msg)
+              else look(0)
+              draw()
+            }}
+          >
+            上床
+          </button>
+        )}
       </nav>
     )
+  const repair = { action: 'repair', slot: -1 } as const
+  const wait = Math.ceil((me.repairReadyMs - s.game.elapsedMs) / 1000)
   return (
     <nav className="dock" aria-label="建造">
       {shortcuts.map((kind) => (
@@ -531,17 +778,39 @@ function Dock({ s, draw, tell }: Controls) {
           }}
         >
           <span>
-            <Asset kind={kind} level={kind === 'bed' ? me.slots[0]?.level : kind === 'door' ? me.door.level : 1} />
+            <Asset
+              kind={kind}
+              level={kind === 'bed' ? me.slots[0]?.level : kind === 'door' ? me.door.level : 1}
+            />
           </span>
           {lineNames[kind]}
         </button>
       ))}
+      <button
+        aria-label="快速修复"
+        disabled={!!quote(s.game, repair).error || !!s.site}
+        onClick={() => {
+          tell(act(s.game, repair) || '正在修复门')
+          draw()
+        }}
+      >
+        <span>
+          <Icon name="repair" />
+        </span>
+        {wait > 0 ? wait + '秒' : '修复'}
+      </button>
     </nav>
   )
 }
 
 function Menu({ s, draw, tell }: Controls) {
   const { kind, slot, selling } = s.site!
+  const [tab, setTab] = useState(() =>
+    Math.max(
+      0,
+      menu.findIndex((group) => group.includes(kind + '_1')),
+    ),
+  )
   const { command, placed, current, next, error, hint } = details(s)
   const close = () => {
     s.site = null
@@ -556,7 +825,9 @@ function Menu({ s, draw, tell }: Controls) {
           ? '拆除成功'
           : cmd.action === 'repair'
             ? '正在修复门'
-            : (cmd.action === 'build' ? '建造成功 · ' : '升级成功 · ') + next?.name,
+            : cmd.action === 'build' && kind === 'dice'
+              ? '获得 · ' + s.game.config.buildings[s.me.slots[slot]!.kind][s.me.slots[slot]!.level - 1].name
+              : (cmd.action === 'build' ? '建造成功 · ' : '升级成功 · ') + next?.name,
       )
     draw()
   }
@@ -597,39 +868,44 @@ function Menu({ s, draw, tell }: Controls) {
         <>
           {!placed && (
             <>
-              <div className="options">
-                {builds.map((k) => (
+              <div className="categories">
+                {['基础', '矿场', '高科技', '黑科技', '蜜獾工坊'].map((label, i) => (
                   <button
-                    key={k}
-                    className={kind === k ? 'selected' : ''}
+                    key={label}
+                    aria-pressed={tab === i}
                     onClick={() => {
-                      s.open(slot, k)
+                      const [k, l] = menu[i][0].split('_')
+                      setTab(i)
+                      s.open(slot, k as Kind, +l)
                       draw()
                     }}
                   >
-                    <span>
-                      <Asset kind={k} />
-                    </span>
-                    {lineNames[k]}
+                    {label}
                   </button>
                 ))}
               </div>
-              <div className="options devices">
-                {devices.map((k) => (
-                  <button
-                    key={k}
-                    className={kind === k ? 'selected' : ''}
-                    onClick={() => {
-                      s.open(slot, k)
-                      draw()
-                    }}
-                  >
-                    <span>
-                      <Asset kind={k} />
-                    </span>
-                    {lineNames[k]}
-                  </button>
-                ))}
+              <div className="options choices">
+                {menu[tab].map((key) => {
+                  const [id, num] = key.split('_'),
+                    k = id as Kind,
+                    l = +num
+                  const row = s.game.config.buildings[k][l - 1]
+                  return (
+                    <button
+                      key={key}
+                      className={kind === k && s.site!.level === l ? 'selected' : ''}
+                      onClick={() => {
+                        s.open(slot, k, l)
+                        draw()
+                      }}
+                    >
+                      <span>
+                        <Asset kind={k} level={l} />
+                      </span>
+                      {k === 'mine' ? row.name : lineNames[k]}
+                    </button>
+                  )
+                })}
               </div>
             </>
           )}
@@ -665,10 +941,20 @@ function Menu({ s, draw, tell }: Controls) {
               </b>
             </div>
           )}
+          {next?.blueprint && (
+            <div className="stock">
+              拥有 {s.me.inventory[kind] ?? 0} ·{' '}
+              {kind === 'dice'
+                ? '本局已开 ' + s.me.boxes + '/4'
+                : '可建造 ' + s.me.slots.filter((b) => b?.kind === kind).length + '/' + next.cap}
+            </div>
+          )}
           <p className={error ? 'warning' : ''}>{hint}</p>
           {fix && (
             <p>
-              修复无需消耗 · {s.game.config.repairMs / 1000} 秒恢复 {s.game.config.repairFraction * 100}% 门血
+              修复 · {s.game.config.repairMs / 1000} 秒恢复{' '}
+              {s.game.config.repairFraction * 100 * repairScale(s.game, s.me)}% 门血 · 冷却{' '}
+              {s.game.config.repairCooldownMs / 1000} 秒
               {fix.error && ' · ' + fix.error}
             </p>
           )}
@@ -690,7 +976,7 @@ function Menu({ s, draw, tell }: Controls) {
               </button>
             )}
             <button className="btn mint" disabled={!!error} onClick={() => submit()}>
-              {placed ? '升级' : '建造'}
+              {placed ? '升级' : kind === 'dice' ? '开盒' : '建造'}
             </button>
           </div>
         </>
@@ -709,6 +995,7 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
   useEffect(() => {
     let frame: number
     let last = 0
+    const map = getMap(s.game.config.floor)
     const animate = (now: number) => {
       const dt = last ? Math.min(100, Math.max(0, now - last)) : 0
       last = now
@@ -717,13 +1004,18 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
       const controls = input.current
       if (s.stage === 'select' && !s.me.room && !s.game.paused) {
         const v = direction(controls)
-        if (v.x || v.y) s.move(v.x, v.y, dt)
+        if (v.x || v.y) {
+          cam.current.follow = true
+          s.move(v.x, v.y, dt)
+        }
       }
       if (cam.current.follow && s.stage !== 'prepare') {
-        const c = s.me.room
-          ? centerOf(rooms(s.game.config.roomIds).find((r) => r.id === s.me.room)!)
-          : s.avatar
-        centerCam(cam.current, viewRef.current, c.x, c.y)
+        const c = s.me.room ? centerOf(map.rooms.find((r) => r.id === s.me.room)!) : s.avatar
+        if (s.me.room) centerCam(cam.current, viewRef.current, map, c.x, c.y)
+        else {
+          cam.current.x = c.x * TILE
+          cam.current.y = c.y * TILE
+        }
       }
       if (s.game.ghost.lastAttackMs !== lastAttack && s.game.ghost.target === 0) sound.knock()
       draw()
@@ -736,6 +1028,7 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
       if (key === 'escape') {
         if (s.game.paused) return
         e.preventDefault()
+        if (s.stage === 'prepare') return quit()
         if (s.site) s.site = null
         else s.pause(true)
         draw()
@@ -775,6 +1068,7 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
   }, [s])
   const resume = () => {
     input.current.keys.clear()
+    input.current.jx = input.current.jy = 0
     s.pause(false)
     draw()
   }
@@ -783,24 +1077,31 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
     if (!p.room) return
     cam.current.focus = i
     cam.current.follow = i === 0
-    const rect = rooms(s.game.config.roomIds).find((r) => r.id === p.room)
+    const map = getMap(s.game.config.floor)
+    const rect = map.rooms.find((r) => r.id === p.room)
     if (rect) {
       const c = centerOf(rect)
-      centerCam(cam.current, viewRef.current, c.x, c.y)
+      centerCam(cam.current, viewRef.current, map, c.x, c.y)
     }
     s.site = null
     draw()
   }
   const controls = { s, draw, tell, profile }
   return (
-    <div className={'battle page ' + (s.game.paused ? 'frozen' : '')}>
-      <Hud {...controls} cam={cam.current} look={look} />
+    <div
+      className={
+        'battle page ' +
+        (s.stage === 'select' && !s.me.room ? 'picking ' : '') +
+        (s.game.paused ? 'frozen' : '')
+      }
+    >
       {s.stage === 'prepare' ? (
-        <Prepare {...controls} />
+        <Prepare {...controls} quit={quit} />
       ) : (
         <>
-          <WorldMap {...controls} cam={cam} input={input} viewRef={viewRef} />
-          <Dock {...controls} />
+          <Hud {...controls} cam={cam.current} look={look} />
+          <WorldMap {...controls} cam={cam} viewRef={viewRef} />
+          <Dock {...controls} input={input} look={look} />
         </>
       )}
       {s.site && <Menu {...controls} />}

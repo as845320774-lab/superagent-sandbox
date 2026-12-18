@@ -14,11 +14,11 @@
 
 | 方法及路径 | 请求 | 返回内容 |
 | --- | --- | --- |
-| GET /health | 无 | `{"ok":true,"version":"2.5.21-classic.2"}` |
-| GET /bootstrap | 无 | `version`、`serverTime`、`game`（建筑、鬼、经典规则）、`characters`、`modes`、`economy`、`shop`、`packs`、`announcements` |
-| GET /announcements | 无 | `{announcements: string[]}` |
+| GET /health | 无 | `{"ok":true,"version":"2.5.21-classic.4"}` |
+| GET /bootstrap | 无 | `version`、`serverTime`、`game`（建筑、鬼、经典规则）、`characters`、`modes`、`economy`、`shop`、`packs`、`announcements`、`welcome`、`consolation`。地图在 `game.floor` |
+| GET /announcements | 无 | `{announcements: string[], welcome: string[]}` |
 | GET /profile | 设备编号 | `{profile}` |
-| PUT /profile | 设置、获取皮肤或切换角色动作 | 最新档案与重试标记 |
+| PUT /profile | 设置、获取皮肤、领取或切换角色、任务、消耗 | 最新档案与重试标记 |
 | POST /matches | 经典对局结果 | 最新档案、猛鬼币奖励与重试标记 |
 | GET /matches | 设备编号 | `{matches: [{matchId,win,durationSec,reward,createdAt}]}`，新到旧 |
 | GET /shop | 可带设备编号查询持有量 | `{items: [{id,name,price,cap,owned}]}`，价格单位为猛鬼币，未指定设备时持有量为 0 |
@@ -50,9 +50,10 @@ curl -sS "$api/shop/purchase" -H 'X-Device-Id: demo-1' -H 'Content-Type: applica
 {
   "profile": {
     "ghostCoin": 50,
-    "skinFragments": 99,
+    "taskProgress": 0, "claimed": [0],
+    "skinFragments": 0,
     "hunterFragments": 0,
-    "inventory": {"repair": 1, "smoney": 0, "ice": 0, "barb": 0},
+    "inventory": {"entrapment":1,"energyhood":1,"repair":11,"dice":3,"diceCP":3,"doorLevUp":0,"spell":1,"barb":1,"ice":1,"smoney":1,"meow":3,"longrange":1,"particlea":1,"solenoid":1,"guillotine":1,"splitter":1},
     "selectedCharacter": 0,
     "selectedSkins": [0, 0, 0, 0, 0, 0],
     "ownedSkins": [[0], [0], [0], [0], [0], [0]],
@@ -84,8 +85,10 @@ curl -sS "$api/shop/purchase" -H 'X-Device-Id: demo-1' -H 'Content-Type: applica
 | PUT /profile 购买并使用皮肤 | `{"type":"buy","id":"skin-1","character":0,"skin":1}` |
 | PUT /profile 切换角色与皮肤 | `{"type":"equip","id":"skin-2","character":1,"skin":0}` |
 | POST /matches 上报胜利 | `{"type":"match","matchId":"run-1","win":true,"durationSec":300}` |
+| PUT /profile 扣一件库存 | `{"type":"consume","id":"use-1","sku":"dice"}` |
+| PUT /profile 领取首步奖励 | `{"type":"task","id":"task-1","step":1}` |
 
-角色和皮肤为从 0 开始的索引。对局时长为整数秒，输入保护范围 0 至 86400。胜利示例的 `reward` 为 19，基础 10 加存活奖励 9。重复提交同局不会新增盘数或奖励。服务端校验结果格式和奖励算法，单机模式下不验证战斗过程。
+角色和皮肤为从 0 开始的索引。新档无碎片，购买皮肤需余额足够。王小明需先完成一局才能装备。对局时长为整数秒，输入保护范围 0 至 86400。胜利示例的 `reward` 为 19，基础 10 加存活奖励 9。重复提交同局不会新增盘数或奖励。服务端校验结果格式和奖励算法，单机模式下不验证战斗过程。
 
 ## 错误与恢复
 
@@ -97,14 +100,15 @@ curl -sS "$api/shop/purchase" -H 'X-Device-Id: demo-1' -H 'Content-Type: applica
 | 404 | NOT_FOUND、UNKNOWN_SKU、UNKNOWN_PACK | 检查路径或重新读取目录 |
 | 409 | ID_CONFLICT | 同编号对应了不同内容。核查旧单。新操作使用新编号 |
 | 409 | DUPLICATE_PURCHASE | 道具原订单已成功，读取回执内最新档案 |
-| 409 | ALREADY_OWNED、NOT_ENOUGH、SKIN_LOCKED、LIMIT_EXCEEDED | 已持有、余额不足、皮肤未获取或超出整数范围 |
+| 409 | TASK、EMPTY、UNAVAILABLE、LOCKED、ALREADY_OWNED、NOT_ENOUGH、SKIN_LOCKED、LIMIT_EXCEEDED | 进度不符、无库存、不可购买、未解锁、已持有、余额不足、皮肤未获取或超出整数范围 |
 | 500 | INTERNAL | 暂时不可用。网络中断或回执丢失时使用原编号重试 |
 
 ## 数据来源、存档和边界
 
-- `scripts/extract-meta.mjs` 提取 `spec/data/characters.json` 的角色与 42 个槽位、`full_numbers.json` 的结算基数和时长奖励，按任务单显示模式入口，并从 `shop.json` 的 `shop.items` 取道具。运行时只读随项目提供的 `shared/catalog.json` 快照。可执行 `node scripts/extract-meta.mjs --check` 核对原始资料。
-- §7 表 7-2、表 7-9 与 §8.14.2 为基准。初始六人和经典皮肤已拥有，初始 99 皮肤碎片可体验任一款外观，系来源未定时的演示选择。胜利基础 10，达到 210 秒后再加 `floor(min(秒数/330,1) × 10)`。失败取 0。未证实的额外模式加成关闭。
-- §7 表 7-11、§8.8.1 和任务单 §0.0 给出局外商品及价格。所选 4 种单件道具按永久蓝图处理，持有上限各 1 份，属于本次实现的选择。维修台、取款机各 10，冰箱 30，倒刺 50。库存仅表示资格。对局内使用范围见交付说明。
+- 商店使用 `shared/classic.json` 的商品与初始数量。服务端检查任务顺序、限领进度和库存余额。任务目标及局内金币、电、放置位置由单机模拟验证。
+- 角色六人各七套皮肤，默认使用孙小美。普通胜局满 210 秒加时长奖励并按 330 秒封顶，胜局魔盒数量按同一局号确定，重试不重复入账。详见交付说明。
 - `shared/index.ts` 的模拟支付（演示）示例为 6 元得 60、18 元得 180、30 元得 300 猛鬼币，均待产品确认。
 - 默认 `data/猛鬼敲门.sqlite`，可通过 `DATA_DIR` 改目录。SQLite 自动建表，`profiles` 保存档案，`ledger` 保存命令、猛鬼币变动、演示金额与时间。每次提交使用同一事务。要全量重置，先关闭游戏标签页并停服，备份并移走整个数据目录，再清除对应站点的浏览器本地存储并重启。仅清空浏览器会创建新设备，原设备仍保留在数据库中。
 - 本机游玩时，对局、设置和皮肤动作先保存在浏览器并按顺序补传。交易等待后端确认，未获回执时原单保留，恢复连接后核对。若要独立试跑，可使用 `PORT=4174 DATA_DIR=.qa/demo npm start`，避免写入默认目录。
+
+`GET /announcements` 返回 `welcome`（首启八条）和 `announcements`（主页三条）。`GET /shop` 返回三页签商品，price 为 0 表示无法购买。cap 为 0 表示没有设置商店持有上限。

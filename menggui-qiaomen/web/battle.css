@@ -670,3 +670,62 @@
     height: 3rem;
   }
 }
+.mission .claim {
+  margin-left: auto;
+  min-width: 62px;
+  background: #103c36;
+  color: #7ff6af;
+  border: 1px solid #429e85;
+  padding: 5px;
+}
+.categories {
+  display: flex;
+  gap: 2px;
+  padding-right: 34px;
+  margin: 4px 0 9px;
+}
+.categories button {
+  flex: auto;
+  font-size: 0.86rem;
+  padding: 7px 1px;
+}
+.categories [aria-pressed='true'] {
+  color: #9aefda;
+  border-bottom: 2px solid #7ce3d4;
+}
+.options.choices {
+  padding: 0;
+  gap: 3px;
+}
+.options.choices button {
+  flex-direction: column;
+  height: 67px;
+  font-size: 0.87rem;
+  padding: 2px;
+}
+.choices span {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  width: 40px;
+}
+.itemGlyph {
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  color: #f8e19c;
+  font-style: normal;
+  background: #24405b;
+  border: 1px solid #73a3ad;
+  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+}
+.stock {
+  color: #8ee4d8;
+  font-size: 0.9rem;
+}
+.mapGate.frozenGate {
+  box-shadow: 0 0 10px #9aeaff;
+  background: #4698c9;
+}

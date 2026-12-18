@@ -1,20 +1,18 @@
+import odds from '../shared/odds.json'
 import { useState, useEffect } from 'react'
 import { type Archive, uid } from './archive'
-import { type Purchase } from '../shared'
+import { characterState, type Purchase } from '../shared'
 import { Hero } from './art'
 import { Icon, Modal, PageHead, type IconName } from './ui'
 
 export type ScreenProps = { archive: Archive; back: () => void; tell: (s: string) => void }
 
 const money = (fen: number) => '¥' + fen / 100
-const descriptions: Record<string, string> = {
-  repair: '自动恢复门血',
-  smoney: '炮台命中赚金币',
-  ice: '降低挠门攻速',
-  barb: '门被攻击时反伤',
-}
+const shelves = ['高科技', '黑科技', '蜜獾工坊']
 export function Shop({ archive: a, back, tell, coins }: ScreenProps & { coins: boolean }) {
   const [tab, setTab] = useState(coins ? 1 : 0)
+  const [shelf, setShelf] = useState(0)
+  const [showOdds, setOdds] = useState(false)
   const [owned, setOwned] = useState(false)
   const [selection, select] = useState('')
   const [busy, setBusy] = useState(false)
@@ -43,10 +41,10 @@ export function Shop({ archive: a, back, tell, coins }: ScreenProps & { coins: b
       select('')
     }
   }
-  const items = shop.filter((i) => !owned || p.inventory[i.id])
+  const items = shop.filter((i) => i.tab === shelf && (!owned || p.inventory[i.id]))
   return (
     <div className="page meta shop">
-      <PageHead title="商店" back={back} />
+      <PageHead title="猛鬼商店" back={back} />
       <div className="balance">
         <Icon name="coin" />
         猛鬼币 <b>{p.ghostCoin}</b>
@@ -66,40 +64,64 @@ export function Shop({ archive: a, back, tell, coins }: ScreenProps & { coins: b
       {tab === 0 ? (
         <>
           <div className="subhead">
-            <h3>道具蓝图</h3>
+            <h3>道具库存</h3>
             <button onClick={() => setOwned(!owned)}>
-              {owned ? '查看全部' : '已拥有'} {Object.values(p.inventory).filter(Boolean).length}/{shop.length}
+              {owned ? '查看全部' : '已拥有'} {Object.values(p.inventory).filter(Boolean).length}/
+              {shop.length}
             </button>
           </div>
+          <div className="tabs">
+            {shelves.map((name, i) => (
+              <button key={name} aria-pressed={shelf === i} onClick={() => setShelf(i)}>
+                {name}
+              </button>
+            ))}
+          </div>
           <section className="shelf">
-            {items.map((it) => {
-              const has = !!p.inventory[it.id]
-              return (
-                <article key={it.id}>
+            {items.map((it) => (
+              <article key={it.id}>
+                <div className="goodsTitle">
                   <Icon name={it.id as IconName} />
                   <h3>{it.name}</h3>
-                  <small>
-                    {descriptions[it.id]} ·{' '}
-                    {a.config.game.buildings[it.id as keyof typeof a.config.game.buildings][0].power}&nbsp;电
-                  </small>
-                  <b>
-                    <Icon name="coin" />
-                    {it.price} 猛鬼币
-                  </b>
+                </div>
+                <span>
+                  拥有 {p.inventory[it.id] ?? 0}
+                  {it.cap ? '/' + it.cap : ''}
+                </span>
+                <small>
+                  {it.description}
+                  {it.plot && <em>剧情专属 · {it.plot}</em>}
+                </small>
+                {it.price > 0 ? (
                   <button
-                    aria-label={it.name + (has ? ' 已拥有' : ' 购买')}
                     className="btn mint"
-                    disabled={has || a.waiting}
+                    aria-label={it.name + ' 购买'}
+                    disabled={a.waiting}
                     onClick={() => (p.ghostCoin < it.price ? tell('猛鬼币不足') : select(it.id))}
                   >
-                    {has ? '✓ 已拥有 1/1' : '购买'}
+                    {it.price} 猛鬼币
                   </button>
-                </article>
-              )
-            })}
+                ) : it.id === 'dice' ? (
+                  <button className="btn" onClick={() => setOdds(true)}>
+                    概率公示
+                  </button>
+                ) : (
+                  <small>暂不可购买</small>
+                )}
+              </article>
+            ))}
           </section>
-          {!items.length && <p>暂无已拥有道具</p>}
-          <p className="muted">蓝图永久有效，每种限购 1 份。进入经典地图后点空地，消耗电建造。</p>
+          {showOdds && (
+            <Modal title="修勾魔盒概率公示" close={() => setOdds(false)}>
+              <ul className="odds">
+                {odds.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </Modal>
+          )}
+          {owned && !items.length && <p>暂无已拥有道具</p>}
+          <p className="muted">经典地图中点空地建造，使用时消耗对应库存。</p>
         </>
       ) : tab === 1 ? (
         <>
@@ -130,7 +152,7 @@ export function Shop({ archive: a, back, tell, coins }: ScreenProps & { coins: b
             item && (
               <>
                 <p>
-                  使用 {item.price} 猛鬼币购买{item.name}蓝图？
+                  使用 {item.price} 猛鬼币购买{item.name}？
                 </p>
                 <p>剩余猛鬼币 {p.ghostCoin - item.price}</p>
               </>
@@ -243,6 +265,8 @@ export function Dressing({ archive: a, back, tell, initial }: ScreenProps & { in
   const chosen = character.skins[skin]
   const owned = p.ownedSkins[who].includes(skin)
   const current = who === p.selectedCharacter && p.selectedSkins[who] === skin
+  const state = characterState(p, who)
+  const locked = !p.claimed.includes(who)
   const enough = p.skinFragments >= chosen.price
   const use = () => {
     try {
@@ -296,7 +320,9 @@ export function Dressing({ archive: a, back, tell, initial }: ScreenProps & { in
               <Hero who={who} skin={i} />
             </div>
             <b>
-              {who === p.selectedCharacter && i === p.selectedSkins[who] ? (
+              {locked && i === 0 ? (
+                state
+              ) : who === p.selectedCharacter && i === p.selectedSkins[who] ? (
                 '使用中'
               ) : p.ownedSkins[who].includes(i) ? (
                 '已拥有'
@@ -312,14 +338,20 @@ export function Dressing({ archive: a, back, tell, initial }: ScreenProps & { in
       </section>
       <div className="subhead">
         <span>
-          {owned
-            ? '仅改变角色外观'
-            : enough
-              ? '消耗 ' + chosen.price + ' 皮肤碎片'
-              : '皮肤碎片不足，还差 ' + (chosen.price - p.skinFragments)}
+          {locked
+            ? state
+            : owned
+              ? '仅改变角色外观'
+              : enough
+                ? '消耗 ' + chosen.price + ' 皮肤碎片'
+                : '皮肤碎片不足，还差 ' + (chosen.price - p.skinFragments)}
         </span>
-        <button className="btn mint" disabled={current || (!owned && !enough)} onClick={use}>
-          {current ? '使用中' : owned ? '使用' : '获取'}
+        <button
+          className="btn mint"
+          disabled={(locked && (state !== '领取' || skin !== 0)) || current || (!owned && !enough)}
+          onClick={use}
+        >
+          {locked ? state : current ? '使用中' : owned ? '使用' : '获取'}
         </button>
       </div>
     </div>
@@ -331,6 +363,7 @@ const info: Record<string, string> = {
   隐私政策:
     '演示版说明，正式隐私政策待补充。本机存储随机设备编号、设置、对局及模拟购买记录。不会收集真实支付信息。清除浏览器站点数据会重置本地身份。',
   适龄提示: '含轻度惊悚的夜间追逐场景。未成年人请在监护人陪伴下体验，注意休息。',
+  添加桌面: '请使用浏览器菜单里的「添加到主屏幕」或「安装应用」，即可把《猛鬼敲门》放到桌面。',
 }
 export function Settings({ archive: a, back }: ScreenProps) {
   const [topic, setTopic] = useState('')

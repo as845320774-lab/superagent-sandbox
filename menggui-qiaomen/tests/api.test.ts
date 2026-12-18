@@ -64,7 +64,7 @@ test('启动配置与离线数据同源，静态白名单、版本、公告与�
   assert.deepEqual((await call('GET coin-packages')).packs, meta.packs)
   assert.deepEqual(
     meta.shop.map((s: { price: number }) => s.price),
-    [10, 10, 30, 50],
+    [50, 50, 10, 0, 0, 0, 20, 50, 30, 10, 0, 30, 0, 100, 0, 30],
   )
   assert.equal(
     meta.characters.reduce((n: number, c: { skins: unknown[] }) => n + c.skins.length, 0),
@@ -85,30 +85,32 @@ test('设备档案设置与 42 槽皮肤，碎片扣除、切换、重复和不�
   await call('PUT profile', pref)
   const skin = { type: 'buy', id: 'skin', character: 0, skin: 1 }
   await call('PUT profile', { ...skin, type: 'equip' }, 409)
-  const result = await call('PUT profile', skin)
-  assert.equal(result.profile.skinFragments, initial.skinFragments - 30)
+  await call('PUT profile', skin, 409)
+  const result = applyCommand({ ...initial, skinFragments: 99 }, { ...skin, type: 'buy' })
+  assert.equal(result.profile.skinFragments, 99 - 30)
   assert.equal(result.profile.selectedSkins[0], 1)
   assert.deepEqual(result.profile.ownedSkins[0], [0, 1])
-  assert.equal((await call('PUT profile', skin)).repeated, true)
-  await call('PUT profile', { ...skin, id: 'owned' }, 409)
+  assert.throws(() => applyCommand(result.profile, { ...skin, type: 'buy' }), /已拥有/)
   await call('PUT profile', { ...skin, id: 'too-expensive', skin: 6 }, 409)
   const equip = { type: 'equip', id: 'swap', character: 1, skin: 0 }
+  await call('PUT profile', equip, 409)
+  await call('POST matches', match)
   await call('PUT profile', equip)
   await call('PUT profile', { ...pref, sound: true }, 409)
   const saved = (await call('GET profile')).profile
   assert.equal(saved.selectedCharacter, 1)
   assert.equal(saved.settings.sound, false)
-  assert.equal(saved.skinFragments, result.profile.skinFragments)
+  assert.equal(saved.skinFragments, 0)
   assert.equal(saved.revision, 3)
   assert.deepEqual((await call('GET profile', undefined, 200, 'device_B')).profile, initial)
 })
 
-test('胜利奖励使用基础值与时长公式，失败归零，数值上限保护原对象', () => {
+test('胜利奖励使用基础值与时长公式，失败固定安慰奖，数值上限保护原对象', () => {
   assert.deepEqual(
     [0, 209, 210, 300, 330, 400].map((s) => rewardFor(true, s)),
     [10, 10, 16, 19, 20, 20],
   )
-  assert.equal(rewardFor(false, 330), 0)
+  assert.equal(rewardFor(false, 330), 10)
   const profile = newProfile()
   profile.ghostCoin = 2_147_483_647
   assert.throws(
@@ -125,16 +127,19 @@ test('对局并发幂等和同键冲突，返回原奖励及最新余额，世�
   assert.equal(attempts.filter((r) => !r.repeated).length, 1)
   assert.ok(attempts.every((r) => r.profile.ghostCoin === 10 && r.reward === 10))
   await call('POST matches', { ...match, win: false }, 409)
-  await call('POST matches', { ...match, win: false, matchId: 'loss' })
+  const loss = { ...match, win: false, matchId: 'loss' }
+  assert.equal((await call('POST matches', loss)).reward, 10)
+  const replay = await call('POST matches', loss)
+  assert.deepEqual([replay.repeated, replay.reward, replay.profile.ghostCoin], [true, 10, 20])
   await call('POST matches', { ...match, durationSec: 300, matchId: 'dawn' })
   const retry = await call('POST matches', { durationSec: 100, win: true, matchId: 'match-1', type: 'match' })
-  assert.equal(retry.profile.ghostCoin, 29)
+  assert.equal(retry.profile.ghostCoin, 39)
   assert.equal(retry.reward, 10)
   assert.deepEqual(retry.profile.stats, { games: 3, wins: 2 })
   const history = (await call('GET matches')).matches
   assert.deepEqual(
     history.map((m: { reward: number }) => m.reward),
-    [19, 0, 10],
+    [19, 10, 10],
   )
   assert.equal(history[1].win, false)
   await call('POST matches', match, 200, 'device_B')
@@ -152,7 +157,10 @@ test('模拟支付校验、并发幂等、冲突与档位入账，重启后账�
   await call('POST coins/purchase', { ...payment, packId: 'unknown' }, 404)
   await call('POST coins/purchase', { ...payment, coins: 1000 }, 400)
   await call('POST coins/purchase', { ...payment, priceFen: -1 }, 400)
-  const attempts = await Promise.all([call('POST coins/purchase', payment), call('POST coins/purchase', payment)])
+  const attempts = await Promise.all([
+    call('POST coins/purchase', payment),
+    call('POST coins/purchase', payment),
+  ])
   assert.equal(attempts.filter((r) => r.repeated).length, 1)
   assert.ok(attempts.every((r) => r.profile.ghostCoin === 60))
   await call('POST coins/purchase', { ...payment, packId: 'large' }, 409)
@@ -182,20 +190,21 @@ test('商店余额不足、重复、非法商品均不扣款，库存及购买�
   await call('POST matches', match)
   const purchase = await call('POST shop/purchase', order)
   assert.equal(purchase.profile.ghostCoin, 0)
-  assert.equal(purchase.profile.inventory.repair, 1)
+  assert.equal(purchase.profile.inventory.repair, 11)
   await call('POST coins/purchase', payment)
-  await call('POST shop/purchase', { ...order, id: 'second' }, 409)
+  await call('POST shop/purchase', { ...order, sku: 'dice', id: 'no-price' }, 409)
+  await call('POST shop/purchase', { ...order, id: 'second' })
   await call('POST shop/purchase', { ...order, sku: 'ice' }, 409)
   await call('POST shop/purchase', { ...order, sku: 'ice', id: 'ice-1' })
   await restart()
   const retry = await call('POST shop/purchase', order, 409)
   assert.equal(retry.repeated, true)
-  assert.equal(retry.profile.ghostCoin, 30)
-  assert.equal((await call('GET shop')).items.find((s: { id: string }) => s.id === 'repair').owned, 1)
-  assert.deepEqual(retry.profile.inventory, { repair: 1, smoney: 0, ice: 1, barb: 0 })
+  assert.equal(retry.profile.ghostCoin, 20)
+  assert.equal((await call('GET shop')).items.find((s: { id: string }) => s.id === 'repair').owned, 12)
+  assert.deepEqual(retry.profile.inventory, { ...purchase.profile.inventory, repair: 12, ice: 2 })
   assert.deepEqual(
     (await call('GET purchases')).purchases.map((p: Purchase) => p.coins),
-    [-30, 60, -10],
+    [-30, -10, 60, -10],
   )
   assert.equal((await call('GET matches')).matches.length, 1)
 })
@@ -263,7 +272,7 @@ test('本机档案断网结算、刷新补传，服务端已入账但回执丢�
   assert.equal(offline.offline, true)
   offline.commit({ type: 'match', matchId: 'offline-win', win: true, durationSec: 300 })
   offline.commit({ type: 'settings', id: 'pref', music: false, sound: true })
-  offline.commit({ type: 'buy', id: 'outfit', character: 0, skin: 1 })
+  offline.commit({ type: 'equip', id: 'outfit', character: 1, skin: 0 })
   await offline.sync()
   assert.equal(offline.count, 3)
   assert.equal(offline.profile.ghostCoin, 19)
@@ -275,7 +284,7 @@ test('本机档案断网结算、刷新补传，服务端已入账但回执丢�
   assert.deepEqual(restored.profile, offline.profile)
   assert.equal((await restored.request<{ matches: unknown[] }>('matches')).matches.length, 1)
   assert.equal(restored.profile.settings.music, false)
-  assert.equal(restored.profile.selectedSkins[0], 1)
+  assert.equal(restored.profile.selectedCharacter, 1)
 
   loseResponse = true
   await assert.rejects(restored.checkout({ type: 'payment', id: 'pay', packId: 'small', confirmed: true }))
@@ -291,11 +300,27 @@ test('本机档案断网结算、刷新补传，服务端已入账但回执丢�
 
   loseResponse = true
   await assert.rejects(recovered.checkout({ type: 'shop', id: 'repair-1', sku: 'repair' }))
-  assert.equal(recovered.profile.inventory.repair, 0)
+  assert.equal(recovered.profile.inventory.repair, 10)
   loseResponse = false
   await recovered.sync()
   assert.equal(recovered.profile.ghostCoin, 69)
-  assert.equal(recovered.profile.inventory.repair, 1)
+  assert.equal(recovered.profile.inventory.repair, 11)
   assert.equal(recovered.count, 0)
   assert.equal((await recovered.request<{ purchases: Purchase[] }>('purchases')).purchases.length, 2)
+})
+
+test('任务和建造消耗跨重试各入账一次，超过新手期拒绝奖励', async (t) => {
+  const { call } = await fixture(t)
+  const task = { type: 'task', step: 1, id: 'first' }
+  const use = { type: 'consume', sku: 'dice', id: 'box' }
+  await call('PUT profile', { ...task, step: 2 }, 409)
+  await call('PUT profile', task)
+  assert.equal((await call('PUT profile', task)).profile.ghostCoin, 5)
+  await call('PUT profile', { ...task, id: 'other' }, 409)
+  await call('PUT profile', use)
+  assert.equal((await call('PUT profile', use)).profile.inventory.dice, 2)
+  await call('PUT profile', { ...use, id: 'extra', amount: 2 }, 400)
+  for (let n = 1; n <= 3; n++) await call('POST matches', { ...match, win: false, matchId: 'lose' + n })
+  await call('PUT profile', { ...task, id: 'late', step: 2 }, 409)
+  assert.equal((await call('GET profile')).profile.ghostCoin, 35)
 })

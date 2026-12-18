@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { act, chooseRoom, createGame, doorPos, tick, xpNeeded, type Game } from '../game'
+import { act, chooseRoom, createGame, doorPos, gameConfig, layout, tick, xpNeeded, type Game } from '../game'
 
 // 间隔边界用已到达门口的固定状态做夹具；另用默认开局覆盖完整移动和目标抽取。
-function siege() {
+function siege(roomId = '10_11') {
   const g = createGame(42)
-  assert.equal(chooseRoom(g, 'A1'), '')
+  assert.equal(chooseRoom(g, roomId), '')
   tick(g, 300)
   Object.assign(g.ghost, doorPos(g.config, g.players[0]), {
     phase: 'attack',
@@ -13,6 +13,9 @@ function siege() {
     target: 0,
     nextThinkMs: g.elapsedMs + 10000,
   })
+  // 独立测试基础拍与伤害；连挠和狂暴另测。
+  g.config.attackStep = 0
+  g.ghost.rageReady = Infinity
   g.players[0].gold = 10000
   return g
 }
@@ -29,8 +32,11 @@ test('选房倒计时精确到 30 秒，走廊超时立即失败，预留分房�
   const alt = structuredClone(g)
   alt.config.autoAssignOnTimeout = true
   tick(g)
-  assert.deepEqual([g.result, g.reason, g.players[0].room, g.players[0].alive], ['loss', 'timeout', null, false])
-  assert.ok(chooseRoom(g, 'A1'))
+  assert.deepEqual(
+    [g.result, g.reason, g.players[0].room, g.players[0].alive],
+    ['loss', 'timeout', null, false],
+  )
+  assert.ok(chooseRoom(g, '10_11'))
   tick(alt)
   assert.equal(alt.result, null)
   assert.equal(alt.ghost.phase, 'approach')
@@ -39,15 +45,15 @@ test('选房倒计时精确到 30 秒，走廊超时立即失败，预留分房�
 })
 
 test('同种子可重放，队友独占选房、逐秒经营；猎梦者随机抽存活目标，到门口才倒数攻击', () => {
-  const g = createGame(3)
-  chooseRoom(g, 'B2')
+  const g = createGame(1)
+  chooseRoom(g, '17_27')
   const other = structuredClone(g)
   tick(g, 300)
   for (let i = 0; i < 300; i++) tick(other)
   assert.deepEqual(g, other)
   assert.deepEqual(
     g.players.map((p) => p.gold),
-    [30, 4, 24, 21, 18, 15],
+    [30, 4, 24, 21, 18, 13],
   )
   const h = g.ghost
   assert.equal(h.phase, 'approach')
@@ -79,7 +85,7 @@ test('床门和队友经营在暂停时完全冻结，恢复没有跳拍', () =>
   assert.equal(g.ghost.hp, 296)
 })
 
-test('炮台每 500ms 造成 4 伤害和 1 经验，猎梦者每 1000ms 造成 2 点门伤', () => {
+test('炮台每 500ms 造成 4 伤害，挠门涨 1 经验，猎梦者基础每 1000ms 造成 2 点门伤', () => {
   const g = siege()
   const h = g.ghost
   const read = () => [h.hp, h.xp, g.players[0].doorHp]
@@ -87,46 +93,51 @@ test('炮台每 500ms 造成 4 伤害和 1 经验，猎梦者每 1000ms 造成 2
   tick(g, 4)
   assert.deepEqual(read(), [300, 0, 50])
   tick(g)
-  assert.deepEqual(read(), [296, 1, 50])
+  assert.deepEqual(read(), [296, 0, 50])
   tick(g, 4)
-  assert.deepEqual(read(), [296, 1, 50])
+  assert.deepEqual(read(), [296, 0, 50])
   tick(g)
-  assert.deepEqual(read(), [292, 2, 48])
+  assert.deepEqual(read(), [292, 1, 48])
   tick(g, 10)
-  assert.deepEqual(read(), [284, 4, 46])
+  assert.deepEqual(read(), [284, 2, 46])
 })
 
-test('同房射程按欧氏格距，攻击距离 4 格之外不命中，升级为 4.5 格即可命中', () => {
-  const g = siege()
-  gun(g, 3)
+test('面板射程乘二，8 格之外不命中，升级为 9 格即可命中', () => {
+  // 相距 √68 格。
+  const g = siege('10_11')
+  gun(g, 5)
+  g.ghost.x += 1
+  g.ghost.y += 4
   tick(g, 10)
   assert.equal(g.ghost.hp, 300)
-  assert.equal(act(g, { action: 'upgrade', slot: 3 }), '')
+  assert.equal(act(g, { action: 'upgrade', slot: 5 }), '')
   tick(g)
   assert.equal(g.ghost.hp, 292)
 })
 
-test('普通 L1 严格超过 30 次命中才升级，按索引取二级属性，满级停止涨经验', () => {
+test('普通 L1 严格超过 30 次挠门才升级，按索引取二级属性，满级停止涨经验', () => {
   const g = siege()
   g.ghost.nextThinkMs = 90000
   const h = g.ghost
-  gun(g)
+  g.players[0].doorHp = 100
+  h.hp = 250
   assert.equal(xpNeeded(g), 31)
-  tick(g, 150)
-  assert.deepEqual([h.level, h.xp, h.hp], [1, 30, 180])
+  tick(g, 300)
+  assert.deepEqual([h.level, h.xp, h.hp], [1, 30, 250])
   const alt = structuredClone(g)
   alt.config.indexedStats = false
-  tick(g, 5)
-  tick(alt, 5)
-  assert.deepEqual([h.level, h.xp, h.maxHp, h.hp, xpNeeded(g)], [2, 0, 800, 176, 51])
+  tick(g, 10)
+  tick(alt, 10)
+  assert.deepEqual([h.level, h.xp, h.maxHp, h.hp, xpNeeded(g)], [2, 0, 800, 750, 51])
   assert.equal(alt.ghost.maxHp, 400)
-  assert.equal(h.phase, 'retreat')
+  assert.equal(h.phase, 'attack')
   const high = siege()
   high.ghost.level = 2
   high.ghost.maxHp = high.ghost.hp = 800
   tick(high, 10)
   assert.equal(high.players[0].doorHp, 42)
   high.ghost.level = 13
+  high.ghost.xp = 0
   high.ghost.hp = high.ghost.maxHp = 819200
   gun(high)
   tick(high, 5)
@@ -134,7 +145,7 @@ test('普通 L1 严格超过 30 次命中才升级，按索引取二级属性，
   assert.equal(high.ghost.xp, 0)
 })
 
-test('打到 30% 即撤退，撤退与回血时免疫，抵达出生点后整秒恢复 10%，满血重选目标', () => {
+test('打到 30% 即撤退，撤退可被追击，抵达出生点后整秒恢复 10%，满血重选目标', () => {
   const g = siege()
   const h = g.ghost
   h.hp = 94
@@ -143,15 +154,20 @@ test('打到 30% 即撤退，撤退与回血时免疫，抵达出生点后整秒
   assert.equal(h.phase, 'attack')
   tick(g)
   assert.deepEqual([h.phase, h.hp], ['retreat', 90])
-  tick(g, h.travelMs / g.config.tickMs)
-  assert.deepEqual([h.phase, h.hp, h.x, h.y, h.target], ['heal', 90, 0, 0, null])
+  tick(g, 5)
+  assert.equal(h.hp, 86)
+  act(g, { action: 'sell', slot: 14 })
+  tick(g, h.travelMs / g.config.tickMs - 5)
+  const spawn = layout(gameConfig.floor).spawns[h.home]
+  assert.deepEqual([h.phase, h.hp, h.x, h.y, h.target], ['heal', 86, spawn.x, spawn.y, null])
+  assert.ok(h.home >= 0 && h.home < 4)
   tick(g, 9)
-  assert.equal(h.hp, 90)
+  assert.equal(h.hp, 86)
   tick(g)
-  assert.equal(h.hp, 120)
+  assert.equal(h.hp, 116)
   tick(g, 59)
-  assert.equal(h.hp, 270)
-  tick(g)
+  assert.equal(h.hp, 266)
+  tick(g, 11)
   assert.equal(h.phase, 'approach')
   assert.ok(g.players[h.target!].alive)
   assert.equal(h.hp, 300)
@@ -164,7 +180,7 @@ test('击杀 AI 时淘汰该队友，保留真人对局，发击杀经验并换�
   tick(g, 10)
   assert.equal(g.players[2].alive, false)
   assert.equal(g.result, null)
-  assert.equal(g.ghost.xp, 5)
+  assert.equal(g.ghost.xp, 6)
   assert.notEqual(g.ghost.target, 2)
   const before = structuredClone(g.players[2])
   tick(g, 20)
@@ -176,7 +192,10 @@ test('第 25 次基础挠门即淘汰真人，终局锁定，无法继续发指�
   tick(g, 249)
   assert.equal(g.players[0].doorHp, 2)
   tick(g)
-  assert.deepEqual([g.players[0].alive, g.players[0].doorHp, g.result, g.reason], [false, 0, 'loss', 'breach'])
+  assert.deepEqual(
+    [g.players[0].alive, g.players[0].doorHp, g.result, g.reason],
+    [false, 0, 'loss', 'breach'],
+  )
   const before = structuredClone(g)
   tick(g, 10000)
   assert.match(act(g, { action: 'repair', slot: -1 }), /已结束/)
@@ -202,23 +221,25 @@ test('同拍致死齐射优先于破门，天亮亦可独立获胜', () => {
   assert.deepEqual([alt.result, alt.reason], ['win', 'dawn'])
 })
 
-test('默认参数完整实战可击杀：先升床门与修复，再分批布置炮台，全程只发合法指令', () => {
-  const g = createGame(6)
-  tick(g, 10)
-  assert.equal(chooseRoom(g, 'B2'), '')
-  const towers = [14, 13, 12, 15, 10, 9, 8, 11, 7, 6, 5, 4, 2, 3]
-  for (let t = 2; t <= 300 && !g.result; t++) {
+test('默认参数完整实战可打完一局：升床门、修复、布置炮台，全程只发合法指令', () => {
+  const g = createGame(1)
+  chooseRoom(g, '17_27')
+  const p = g.players[0]
+  for (let sec = 1; sec <= 600 && !g.result; sec++) {
     tick(g, 10)
     if (g.result) break
-    if ([26, 59, 84, 138, 163].includes(t)) assert.equal(act(g, { slot: 0, action: 'upgrade' }), '')
-    if ([34, 88, 97, 113].includes(t)) assert.equal(act(g, { slot: -1, action: 'upgrade' }), '')
-    if ([47, 55, 63, 71, 79, 87, 151].includes(t)) assert.equal(act(g, { slot: -1, action: 'repair' }), '')
-    // 从第 164 秒起，每 6 秒建一座，建好后第 1、3、5 秒升级。
-    const since = t - 164
-    const slot = towers[Math.floor(since / 6)]
-    if (slot && since % 6 === 0) gun(g, slot)
-    if (slot && since % 2 === 1) assert.equal(act(g, { slot, action: 'upgrade' }), '')
+    if (p.slots[0]!.level < 2) {
+      act(g, { action: 'upgrade', slot: 0 })
+      continue
+    }
+    if (p.doorHp < 40) act(g, { action: 'repair', slot: -1 })
+    if (p.door.level < 2) act(g, { action: 'upgrade', slot: -1 })
+    if (!p.slots[14]) act(g, { action: 'build', kind: 'at', slot: 14 })
+    if (!act(g, { action: 'upgrade', slot: 0 })) continue
+    if (!act(g, { action: 'upgrade', slot: 14 })) continue
+    if (p.door.level < 5) act(g, { action: 'upgrade', slot: -1 })
   }
-  assert.equal(g.reason, 'kill')
-  assert.ok(g.elapsedMs < g.config.dawnMs)
+  assert.equal(g.result, 'win')
+  assert.ok(['dawn', 'kill'].includes(g.reason!))
+  assert.ok(g.elapsedMs <= g.config.dawnMs)
 })
