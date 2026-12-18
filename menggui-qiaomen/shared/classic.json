@@ -1,0 +1,2255 @@
+{
+  "classicAt": [
+    [
+      "笤帚炮台",
+      8,
+      0,
+      4,
+      4,
+      ""
+    ],
+    [
+      "铲铲炮台",
+      16,
+      0,
+      8,
+      4.5,
+      ""
+    ],
+    [
+      "鱼叉炮台",
+      40,
+      0,
+      16,
+      5,
+      ""
+    ],
+    [
+      "喷射水枪",
+      88,
+      0,
+      32,
+      5.5,
+      ""
+    ],
+    [
+      "高压水枪",
+      176,
+      0,
+      65,
+      6,
+      "game_1"
+    ],
+    [
+      "气泡发射器",
+      440,
+      0,
+      128,
+      6.5,
+      ""
+    ],
+    [
+      "魔力气泡机",
+      968,
+      32,
+      256,
+      7,
+      "game_2"
+    ],
+    [
+      "驱魔气泡机",
+      2420,
+      65,
+      512,
+      7.5,
+      ""
+    ],
+    [
+      "初级激光器",
+      4840,
+      128,
+      1024,
+      8,
+      "game_3"
+    ],
+    [
+      "恶魔激光器",
+      9680,
+      256,
+      2048,
+      8.5,
+      "game_4"
+    ],
+    [
+      "圣光生成器",
+      21296,
+      512,
+      4096,
+      9,
+      "game_5"
+    ],
+    [
+      "圣光发射器",
+      42592,
+      1024,
+      8192,
+      9.5,
+      "game_6"
+    ],
+    [
+      "圣光炮台",
+      106480,
+      2048,
+      16384,
+      10,
+      ""
+    ]
+  ],
+  "tasks": [
+    "1.猎梦者来了，进入一间空房间，上床",
+    "2.升级湿冷小床",
+    "3.升级铁门2",
+    "4.升级破旧小床",
+    "5.升级简陋的床",
+    "6.建造两座笤帚炮台",
+    "7.升级标准床铺",
+    "8.建造两个发霉游戏机",
+    "9.升级精装床铺",
+    "10.拥有一个高压水枪",
+    "11.建造铜矿"
+  ],
+  "taskGames": 3,
+  "unlock": [1,2,5],
+  "shop": [
+    {
+      "id": "entrapment",
+      "name": "诱捕",
+      "tab": 0,
+      "initial": 1,
+      "price": 50,
+      "cap": 0,
+      "description": "100%对逃跑的猎梦者射出一张网，网住2s",
+      "plot": "有冰箱+50%时长"
+    },
+    {
+      "id": "energyhood",
+      "name": "能量罩",
+      "tab": 0,
+      "initial": 1,
+      "price": 50,
+      "cap": 0,
+      "description": "当门血量低于30%，产生一个3s无敌的能量罩",
+      "plot": "提升部分装置性能"
+    },
+    {
+      "id": "repair",
+      "name": "维修台",
+      "tab": 0,
+      "initial": 10,
+      "price": 10,
+      "cap": 0,
+      "description": "每秒恢复门2%的血量，没有距离限制",
+      "plot": "有能量罩+50%效果"
+    },
+    {
+      "id": "dice",
+      "name": "修勾魔盒",
+      "tab": 0,
+      "initial": 3,
+      "price": 0,
+      "cap": 20,
+      "description": "随机变成一种道具,只能在经典地图使用",
+      "plot": ""
+    },
+    {
+      "id": "diceCP",
+      "name": "土狗魔盒",
+      "tab": 0,
+      "initial": 3,
+      "price": 0,
+      "cap": 20,
+      "description": "随机变成一种道具,只能在森林有鬼地图使用",
+      "plot": ""
+    },
+    {
+      "id": "doorLevUp",
+      "name": "房门升级卡",
+      "tab": 0,
+      "initial": 0,
+      "price": 0,
+      "cap": 0,
+      "description": "提升当前门的等级",
+      "plot": ""
+    },
+    {
+      "id": "spell",
+      "name": "符咒弹射器",
+      "tab": 1,
+      "initial": 1,
+      "price": 20,
+      "cap": 0,
+      "description": "当猎梦者释放技能时，30%几率发出符咒，控制3s",
+      "plot": ""
+    },
+    {
+      "id": "barb",
+      "name": "倒刺",
+      "tab": 1,
+      "initial": 1,
+      "price": 50,
+      "cap": 0,
+      "description": "门被攻击时，每秒对猎梦者造成1%最大生命值的伤害",
+      "plot": "有冰箱+100%效果"
+    },
+    {
+      "id": "ice",
+      "name": "冰箱",
+      "tab": 1,
+      "initial": 1,
+      "price": 30,
+      "cap": 0,
+      "description": "减缓猎梦者20%攻速",
+      "plot": "提升部分装置性能"
+    },
+    {
+      "id": "smoney",
+      "name": "取款机",
+      "tab": 1,
+      "initial": 1,
+      "price": 10,
+      "cap": 0,
+      "description": "给予炮塔偷钱的能力，取决于塔的等级",
+      "plot": "炮台可以攻击多个单位，但对于单体伤害不变"
+    },
+    {
+      "id": "meow",
+      "name": "喵喵魔盒",
+      "tab": 1,
+      "initial": 3,
+      "price": 0,
+      "cap": 20,
+      "description": "随机变成一种道具,只能在冰雪地图使用",
+      "plot": ""
+    },
+    {
+      "id": "longrange",
+      "name": "瞭望台",
+      "tab": 2,
+      "initial": 1,
+      "price": 30,
+      "cap": 0,
+      "description": "增加炮塔30%攻击范围",
+      "plot": "有能量罩+100%效果,也可提升部分装置性能"
+    },
+    {
+      "id": "particlea",
+      "name": "粒子加速器",
+      "tab": 2,
+      "initial": 1,
+      "price": 0,
+      "cap": 0,
+      "description": "增加炮塔50%攻击速度",
+      "plot": "有能量罩+50%效果"
+    },
+    {
+      "id": "solenoid",
+      "name": "电磁圈",
+      "tab": 2,
+      "initial": 1,
+      "price": 100,
+      "cap": 0,
+      "description": "猎梦者距离越近，攻速越快",
+      "plot": ""
+    },
+    {
+      "id": "guillotine",
+      "name": "断头台",
+      "tab": 2,
+      "initial": 1,
+      "price": 0,
+      "cap": 0,
+      "description": "猎梦者血量低于30%时 ，直接给予10%最大生命值的伤害",
+      "plot": "有瞭望台+50%效果"
+    },
+    {
+      "id": "splitter",
+      "name": "分裂器",
+      "tab": 2,
+      "initial": 1,
+      "price": 30,
+      "cap": 0,
+      "description": "炮台可以攻击多个单位，但对于单体伤害不变",
+      "plot": ""
+    }
+  ],
+  "menu": [
+    [
+      "at_1",
+      "game_1",
+      "repair_1",
+      "dice_1"
+    ],
+    [
+      "mine_1",
+      "mine_2",
+      "mine_3",
+      "mine_4"
+    ],
+    [
+      "spell_1",
+      "energyhood_1",
+      "smoney_1",
+      "ice_1"
+    ],
+    [
+      "entrapment_1",
+      "barb_1",
+      "guillotine_1",
+      "splitter_1"
+    ],
+    [
+      "longrange_1",
+      "particlea_1",
+      "solenoid_1"
+    ]
+  ],
+  "drops": [
+    {
+      "kind": "splitbed",
+      "level": 1,
+      "weight": 162
+    },
+    {
+      "kind": "frogbed",
+      "level": 1,
+      "weight": 974
+    },
+    {
+      "kind": "mine",
+      "level": 1,
+      "weight": 195
+    },
+    {
+      "kind": "mine",
+      "level": 2,
+      "weight": 130
+    },
+    {
+      "kind": "mine",
+      "level": 3,
+      "weight": 97
+    },
+    {
+      "kind": "mine",
+      "level": 4,
+      "weight": 65
+    },
+    {
+      "kind": "game",
+      "level": 1,
+      "weight": 325
+    },
+    {
+      "kind": "game",
+      "level": 2,
+      "weight": 162
+    },
+    {
+      "kind": "game",
+      "level": 3,
+      "weight": 130
+    },
+    {
+      "kind": "game",
+      "level": 5,
+      "weight": 97
+    },
+    {
+      "kind": "game",
+      "level": 10,
+      "weight": 65
+    },
+    {
+      "kind": "extinctionfist",
+      "level": 1,
+      "weight": 325
+    },
+    {
+      "kind": "princessmirror",
+      "level": 1,
+      "weight": 487
+    },
+    {
+      "kind": "watchtower",
+      "level": 1,
+      "weight": 162
+    },
+    {
+      "kind": "garlic",
+      "level": 1,
+      "weight": 162
+    },
+    {
+      "kind": "fishingnet",
+      "level": 1,
+      "weight": 260
+    },
+    {
+      "kind": "frogmoney",
+      "level": 1,
+      "weight": 162
+    },
+    {
+      "kind": "hornedFrog",
+      "level": 1,
+      "weight": 162
+    },
+    {
+      "kind": "poisonFrog",
+      "level": 1,
+      "weight": 325
+    },
+    {
+      "kind": "boxgod",
+      "level": 1,
+      "weight": 325
+    },
+    {
+      "kind": "quirkyGunAt",
+      "level": 1,
+      "weight": 487
+    },
+    {
+      "kind": "gatling",
+      "level": 1,
+      "weight": 812
+    },
+    {
+      "kind": "pigKillKnife",
+      "level": 1,
+      "weight": 325
+    },
+    {
+      "kind": "toycrane",
+      "level": 1,
+      "weight": 487
+    },
+    {
+      "kind": "boulder",
+      "level": 1,
+      "weight": 162
+    },
+    {
+      "kind": "moneystone",
+      "level": 1,
+      "weight": 163
+    },
+    {
+      "kind": "popsicle",
+      "level": 1,
+      "weight": 163
+    },
+    {
+      "kind": "popsicle",
+      "level": 2,
+      "weight": 98
+    },
+    {
+      "kind": "popsicle",
+      "level": 3,
+      "weight": 65
+    },
+    {
+      "kind": "popsicle",
+      "level": 4,
+      "weight": 32
+    },
+    {
+      "kind": "doubleAt",
+      "level": 1,
+      "weight": 162
+    },
+    {
+      "kind": "icehockey",
+      "level": 1,
+      "weight": 162
+    },
+    {
+      "kind": "trap",
+      "level": 1,
+      "weight": 162
+    },
+    {
+      "kind": "loanMachine",
+      "level": 1,
+      "weight": 487
+    },
+    {
+      "kind": "wellayi",
+      "level": 1,
+      "weight": 487
+    },
+    {
+      "kind": "millstone",
+      "level": 1,
+      "weight": 487
+    },
+    {
+      "kind": "mechlhxq",
+      "level": 1,
+      "weight": 487
+    }
+  ],
+  "extras": {
+    "splitbed": [
+      {
+        "row": [
+          "发霉小床",
+          12,
+          0,
+          1,
+          0,
+          ""
+        ],
+        "description": "生产：  1金币/s",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "湿冷小床",
+          25,
+          0,
+          2,
+          0,
+          ""
+        ],
+        "description": "生产：  2金币/s",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "破旧小床",
+          50,
+          0,
+          4,
+          0,
+          "door_2"
+        ],
+        "description": "生产：  4金币/s\n前置：铁门2",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "简陋的床",
+          100,
+          0,
+          8,
+          0,
+          ""
+        ],
+        "description": "生产：  8金币/s",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "标准床铺",
+          200,
+          0,
+          16,
+          0,
+          "door_5"
+        ],
+        "description": "生产：  16金币/s\n前置：铁门5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "温暖床铺",
+          400,
+          0,
+          32,
+          0,
+          ""
+        ],
+        "description": "生产：  32金币/s",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "精装床铺",
+          800,
+          16,
+          65,
+          0,
+          "door_8"
+        ],
+        "description": "生产：  65金币/s\n前置：钢门3",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "标准大床",
+          1600,
+          32,
+          128,
+          0,
+          "door_10"
+        ],
+        "description": "生产：  128金币/s\n前置：钢门5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "frogbed": [
+      {
+        "row": [
+          "獾床",
+          0,
+          0,
+          1,
+          0,
+          ""
+        ],
+        "description": "蜜獾躺着会赚钱",
+        "cap": 99,
+        "cd": 0,
+        "removable": false
+      }
+    ],
+    "extinctionfist": [
+      {
+        "row": [
+          "灭世拳套",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "蕴含着不可思议的力量",
+        "cap": 99,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "princessmirror": [
+      {
+        "row": [
+          "公举镜",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "一个虚有其表的肤浅的镜子\n破门时伤害翻倍",
+        "cap": 99,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "watchtower": [
+      {
+        "row": [
+          "120%射程瞭望塔",
+          2,
+          0,
+          1.2,
+          0,
+          ""
+        ],
+        "description": "提升炮塔射程至：  120%",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "140%射程瞭望塔",
+          16,
+          0,
+          1.4,
+          0,
+          ""
+        ],
+        "description": "提升炮塔射程至：  140%",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "160%射程瞭望塔",
+          32,
+          0,
+          1.6,
+          0,
+          ""
+        ],
+        "description": "提升炮塔射程至：  160%",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "180%射程瞭望塔",
+          65,
+          0,
+          1.8,
+          0,
+          ""
+        ],
+        "description": "提升炮塔射程至：  180%",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "200%射程瞭望塔",
+          128,
+          0,
+          2,
+          0,
+          ""
+        ],
+        "description": "提升炮塔射程至：  200%",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "220%射程瞭望塔",
+          256,
+          0,
+          2.2,
+          0,
+          ""
+        ],
+        "description": "提升炮塔射程至：  220%",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "240%射程瞭望塔",
+          512,
+          0,
+          2.4,
+          0,
+          ""
+        ],
+        "description": "提升炮塔射程至：  240%",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "260%射程瞭望塔",
+          1024,
+          0,
+          2.6,
+          0,
+          ""
+        ],
+        "description": "提升炮塔射程至：  260%",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "garlic": [
+      {
+        "row": [
+          "大蒜",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "一次性道具,当门血量30%时，大蒜飞过去熏走猎梦者",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "fishingnet": [
+      {
+        "row": [
+          "渔网",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "一次性道具，当门血量低于50%时，渔网飞过去网住猎梦者",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "frogmoney": [
+      {
+        "row": [
+          "金钱蛙",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  1金币",
+        "cap": 99,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙2",
+          25,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  2金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙3",
+          50,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  4金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙4",
+          100,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  8金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙5",
+          200,
+          8,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  16金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙6",
+          500,
+          16,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  32金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙7",
+          1000,
+          32,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  65金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙8",
+          2000,
+          65,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  128金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙9",
+          4000,
+          128,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  256金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙10",
+          8000,
+          256,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  512金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙11",
+          16000,
+          512,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  1024金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "金钱蛙12",
+          32000,
+          1024,
+          0,
+          0,
+          ""
+        ],
+        "description": "每吃一只蚊子获得：  2048金币",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "hornedFrog": [
+      {
+        "row": [
+          "角蛙",
+          40,
+          10,
+          0.03,
+          7.5,
+          ""
+        ],
+        "description": "一口一个猎梦者",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "poisonFrog": [
+      {
+        "row": [
+          "毒蛙",
+          40,
+          10,
+          0.003,
+          7.5,
+          ""
+        ],
+        "description": "将毒液注射进猎梦者体内",
+        "cap": 99,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "boxgod": [
+      {
+        "row": [
+          "箱神",
+          40,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "这不是一口普通的箱子",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "quirkyGunAt": [
+      {
+        "row": [
+          "古灵精怪枪",
+          8,
+          0,
+          4,
+          5.5,
+          ""
+        ],
+        "description": "攻击力：  4\n攻击距离：5.5",
+        "cap": 99,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          16,
+          0,
+          8,
+          6,
+          ""
+        ],
+        "description": "攻击力：  8\n攻击距离：6",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          32,
+          0,
+          16,
+          6.5,
+          ""
+        ],
+        "description": "攻击力：  16\n攻击距离：6.5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          65,
+          0,
+          32,
+          7,
+          ""
+        ],
+        "description": "攻击力：  32\n攻击距离：7",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          256,
+          0,
+          65,
+          7.5,
+          ""
+        ],
+        "description": "攻击力：  65\n攻击距离：7.5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          512,
+          16,
+          128,
+          8,
+          ""
+        ],
+        "description": "攻击力：  128\n攻击距离：8",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          1024,
+          32,
+          256,
+          8.5,
+          ""
+        ],
+        "description": "攻击力：  256\n攻击距离：8.5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          2048,
+          65,
+          512,
+          9,
+          ""
+        ],
+        "description": "攻击力：  512\n攻击距离：9",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          4096,
+          128,
+          1024,
+          9.5,
+          ""
+        ],
+        "description": "攻击力：  1024\n攻击距离：9.5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          8192,
+          256,
+          2048,
+          10,
+          ""
+        ],
+        "description": "攻击力：  2048\n攻击距离：10",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          16384,
+          512,
+          4096,
+          10,
+          ""
+        ],
+        "description": "攻击力：  4096\n攻击距离：10",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "古灵精怪枪",
+          32768,
+          1024,
+          8192,
+          10,
+          ""
+        ],
+        "description": "攻击力：  8192\n攻击距离：10",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "gatling": [
+      {
+        "row": [
+          "一级加特林",
+          8,
+          0,
+          4,
+          4,
+          ""
+        ],
+        "description": "攻击力：  4",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "二级加特林",
+          16,
+          0,
+          8,
+          4.5,
+          ""
+        ],
+        "description": "攻击力：  8",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "三级加特林",
+          32,
+          0,
+          16,
+          5,
+          ""
+        ],
+        "description": "攻击力：  16",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "四级加特林",
+          65,
+          0,
+          32,
+          5.5,
+          ""
+        ],
+        "description": "攻击力：  32",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "五级加特林",
+          256,
+          0,
+          65,
+          6,
+          ""
+        ],
+        "description": "攻击力：  65",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "六级加特林",
+          512,
+          0,
+          128,
+          6.5,
+          ""
+        ],
+        "description": "攻击力：  128",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "七级加特林",
+          1024,
+          32,
+          256,
+          7,
+          ""
+        ],
+        "description": "攻击力：  256",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "八级加特林",
+          2048,
+          65,
+          512,
+          7.5,
+          ""
+        ],
+        "description": "攻击力：  512",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "九级加特林",
+          4096,
+          128,
+          1024,
+          8,
+          ""
+        ],
+        "description": "攻击力：  1024",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "十级加特林",
+          8192,
+          256,
+          2048,
+          8.5,
+          ""
+        ],
+        "description": "攻击力：  2048",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "十一级加特林",
+          16384,
+          512,
+          4096,
+          9,
+          ""
+        ],
+        "description": "攻击力：  4096",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "十二级加特林",
+          32768,
+          1024,
+          8192,
+          9.5,
+          ""
+        ],
+        "description": "攻击力：  8192",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "十三级加特林",
+          65536,
+          2048,
+          16384,
+          10,
+          ""
+        ],
+        "description": "攻击力：  16384",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "pigKillKnife": [
+      {
+        "row": [
+          "杀猪刀",
+          0,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "一把锋利的杀猪刀",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "toycrane": [
+      {
+        "row": [
+          "娃娃夹",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "喜欢什么就抓回来",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "boulder": [
+      {
+        "row": [
+          "巨石",
+          0,
+          0,
+          50,
+          0,
+          ""
+        ],
+        "description": "猎梦者对门造成的伤害转移到巨石上，巨石属性与门一样\n正被攻击时如果门升了一级，血量回满。被打爆后消失",
+        "cap": 1,
+        "cd": 0,
+        "removable": false
+      }
+    ],
+    "moneystone": [
+      {
+        "row": [
+          "石头",
+          0,
+          0,
+          1,
+          0,
+          ""
+        ],
+        "description": "生产：  1金币/s",
+        "cap": 99,
+        "cd": 0,
+        "removable": false
+      }
+    ],
+    "popsicle": [
+      {
+        "row": [
+          "冰糕",
+          0,
+          128,
+          8,
+          0,
+          ""
+        ],
+        "description": "生产：  8金币/s",
+        "cap": 99,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "雪糕",
+          0,
+          1024,
+          32,
+          0,
+          ""
+        ],
+        "description": "生产：  32金币/s",
+        "cap": 99,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "冰激凌",
+          0,
+          2048,
+          128,
+          0,
+          ""
+        ],
+        "description": "生产：  128金币/s",
+        "cap": 99,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "刺客雪糕",
+          0,
+          4096,
+          512,
+          0,
+          ""
+        ],
+        "description": "生产：  512金币/s",
+        "cap": 1,
+        "cd": 60,
+        "removable": true
+      }
+    ],
+    "doubleAt": [
+      {
+        "row": [
+          "笤帚双管炮台",
+          8,
+          0,
+          4,
+          4,
+          ""
+        ],
+        "description": "攻击力：  4\n攻击距离：4",
+        "cap": 99,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "铲铲双管炮台",
+          16,
+          0,
+          8,
+          4.5,
+          ""
+        ],
+        "description": "攻击力：  8\n攻击距离：4.5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "鱼叉双管炮台",
+          32,
+          0,
+          16,
+          5,
+          ""
+        ],
+        "description": "攻击力：  16\n攻击距离：5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "喷射双管水枪",
+          65,
+          0,
+          32,
+          5.5,
+          ""
+        ],
+        "description": "攻击力：  32\n攻击距离：5.5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "高压双管水枪",
+          256,
+          0,
+          65,
+          6,
+          "game_1"
+        ],
+        "description": "攻击力：  65\n攻击距离：6\n前置：发霉游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "气泡双管发射器",
+          512,
+          0,
+          128,
+          6.5,
+          ""
+        ],
+        "description": "攻击力：  128\n攻击距离：6.5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "魔力双管气泡机",
+          1024,
+          32,
+          256,
+          7,
+          "game_2"
+        ],
+        "description": "攻击力：  256\n攻击距离：7\n前置：破旧游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "驱魔双管气泡机",
+          2048,
+          65,
+          512,
+          7.5,
+          ""
+        ],
+        "description": "攻击力：  512\n攻击距离：7.5",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "初级双管激光器",
+          4096,
+          128,
+          1024,
+          8,
+          "game_3"
+        ],
+        "description": "攻击力：  1024\n攻击距离：8\n前置：简陋游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "恶魔双管激光器",
+          8192,
+          256,
+          2048,
+          8.5,
+          "game_4"
+        ],
+        "description": "攻击力：  2048\n攻击距离：8.5\n前置：古董游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "圣光双管生成器",
+          16384,
+          512,
+          4096,
+          9,
+          "game_5"
+        ],
+        "description": "攻击力：  4096\n攻击距离：9\n前置：怀旧游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "圣光双管发射器",
+          32768,
+          1024,
+          8192,
+          9.5,
+          "game_6"
+        ],
+        "description": "攻击力：  8192\n攻击距离：9.5\n前置：NSN游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "圣光双管炮台",
+          65536,
+          2048,
+          16384,
+          10,
+          ""
+        ],
+        "description": "攻击力：  16384\n攻击距离：10",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "icehockey": [
+      {
+        "row": [
+          "冰球",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "一次性道具,猎梦者低于50%血量时\n飞过去砸在猎梦者身上，冰冻3S无法行动",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "trap": [
+      {
+        "row": [
+          "捕兽夹",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "猎梦者离开时，夹住猎梦者腿部\n使猎梦者移动速度降低到“初始”速度的50%，持续8S",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "loanMachine": [
+      {
+        "row": [
+          "贷款机",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "贷最贵的款，做最抗揍的人",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "wellayi": [
+      {
+        "row": [
+          "古井阿姨",
+          10,
+          0,
+          1,
+          0,
+          ""
+        ],
+        "description": "小撸怡情，大撸伤身",
+        "cap": 1,
+        "cd": 0,
+        "removable": false
+      }
+    ],
+    "millstone": [
+      {
+        "row": [
+          "鬼推磨",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "有钱能使鬼推磨",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "mechlhxq": [
+      {
+        "row": [
+          "烈火先驱",
+          16,
+          0,
+          4,
+          4,
+          ""
+        ],
+        "description": "攻击力：4\n攻击距离：4\n技：复活吧我的爱机！",
+        "cap": 1,
+        "cd": 0,
+        "removable": false
+      },
+      {
+        "row": [
+          "烈火先驱Ⅱ",
+          32,
+          0,
+          8,
+          4.5,
+          ""
+        ],
+        "description": "攻击力：8\n攻击距离：4.5\n技：复活吧我的爱机！",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅲ",
+          64,
+          0,
+          16,
+          5,
+          ""
+        ],
+        "description": "攻击力：16\n攻击距离：5\n技：复活吧我的爱机！",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅳ",
+          256,
+          0,
+          32,
+          5.5,
+          ""
+        ],
+        "description": "攻击力：32\n攻击距离：5.5\n技：复活吧我的爱机！",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅴ",
+          512,
+          0,
+          65,
+          6,
+          "game_1"
+        ],
+        "description": "攻击力：65\n技：复活吧我的爱机！\n前置：发霉游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅵ",
+          1024,
+          0,
+          128,
+          6.5,
+          ""
+        ],
+        "description": "攻击力：128\n攻击距离：6.5\n技：复活吧我的爱机！",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅶ",
+          2048,
+          32,
+          256,
+          7,
+          "game_2"
+        ],
+        "description": "攻击力：256\n技：复活吧我的爱机！\n前置：破旧游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅷ",
+          4096,
+          65,
+          512,
+          7.5,
+          ""
+        ],
+        "description": "攻击力：512\n攻击距离：7.5\n技：复活吧我的爱机！",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅸ",
+          8192,
+          128,
+          1024,
+          8,
+          "game_3"
+        ],
+        "description": "攻击力：1024\n技：复活吧我的爱机！\n前置：简陋游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅹ",
+          16384,
+          256,
+          2048,
+          8.5,
+          "game_4"
+        ],
+        "description": "攻击力：2048\n技：复活吧我的爱机！\n前置：古董游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅺ",
+          32768,
+          512,
+          4096,
+          9,
+          "game_5"
+        ],
+        "description": "攻击力：4096\n技：复活吧我的爱机！\n前置：怀旧游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "烈火先驱Ⅻ",
+          65536,
+          1024,
+          8192,
+          9.5,
+          "game_6"
+        ],
+        "description": "攻击力：8192\n技：复活吧我的爱机！\n前置：NSN游戏机",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "grave": [
+      {
+        "row": [
+          "坟墓",
+          2,
+          0,
+          1,
+          0,
+          ""
+        ],
+        "description": "生产：  1金币/s",
+        "cap": 1,
+        "cd": 0,
+        "removable": false
+      }
+    ],
+    "dogtailgrass": [
+      {
+        "row": [
+          "狗尾巴草",
+          5,
+          0,
+          1,
+          0,
+          ""
+        ],
+        "description": "在鬼攻击你期间产生其攻击力10%的赔款",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "bigdogtailgrass": [
+      {
+        "row": [
+          "大狗尾巴草",
+          50,
+          0,
+          2,
+          0,
+          ""
+        ],
+        "description": "在鬼攻击你期间产生与其攻击力相符的赔款",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "frogAt": [
+      {
+        "row": [
+          "蛙炮塔",
+          0,
+          65,
+          1,
+          7.5,
+          ""
+        ],
+        "description": "祖玛用舌头攻击猎梦者",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "repair": [
+      {
+        "row": [
+          "维修台",
+          0,
+          65,
+          0,
+          0,
+          ""
+        ],
+        "description": "每秒恢复门2%的血量，没有距离限制",
+        "cap": 4,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "dice": [
+      {
+        "row": [
+          "修勾魔盒",
+          10,
+          0,
+          0,
+          0,
+          ""
+        ],
+        "description": "随机变成一种道具,只能在经典地图使用",
+        "cap": 4,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "修勾魔盒",
+          40,
+          5,
+          0,
+          0,
+          ""
+        ],
+        "description": "随机变成一种道具,只能在经典地图使用",
+        "cap": 4,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "修勾魔盒",
+          100,
+          10,
+          0,
+          0,
+          ""
+        ],
+        "description": "随机变成一种道具,只能在经典地图使用",
+        "cap": 4,
+        "cd": 0,
+        "removable": true
+      },
+      {
+        "row": [
+          "修勾魔盒",
+          200,
+          20,
+          0,
+          0,
+          ""
+        ],
+        "description": "随机变成一种道具,只能在经典地图使用",
+        "cap": 4,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "spell": [
+      {
+        "row": [
+          "符咒弹射器",
+          0,
+          65,
+          0,
+          0,
+          ""
+        ],
+        "description": "当猎梦者释放技能时，30%几率发出符咒，控制3s",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "energyhood": [
+      {
+        "row": [
+          "能量罩",
+          0,
+          65,
+          0,
+          0,
+          ""
+        ],
+        "description": "当门血量低于30%，产生一个3s无敌的能量罩",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "smoney": [
+      {
+        "row": [
+          "取款机",
+          0,
+          32,
+          0,
+          0,
+          ""
+        ],
+        "description": "给予炮塔偷钱的能力，取决于塔的等级",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "ice": [
+      {
+        "row": [
+          "冰箱",
+          0,
+          256,
+          0,
+          0,
+          ""
+        ],
+        "description": "减缓猎梦者20%攻速",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "entrapment": [
+      {
+        "row": [
+          "诱捕",
+          0,
+          256,
+          0,
+          0,
+          ""
+        ],
+        "description": "100%对逃跑的猎梦者射出一张网，网住2s",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "barb": [
+      {
+        "row": [
+          "倒刺",
+          0,
+          512,
+          0,
+          0,
+          ""
+        ],
+        "description": "门被攻击时，每秒对猎梦者造成1%最大生命值的伤害",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "guillotine": [
+      {
+        "row": [
+          "断头台",
+          0,
+          2048,
+          0,
+          0,
+          ""
+        ],
+        "description": "猎梦者血量低于30%时 ，直接给予10%最大生命值的伤害",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "splitter": [
+      {
+        "row": [
+          "分裂器",
+          0,
+          128,
+          0,
+          0,
+          ""
+        ],
+        "description": "炮台可以攻击多个单位，但对于单体伤害不变",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "longrange": [
+      {
+        "row": [
+          "瞭望台",
+          0,
+          256,
+          0,
+          0,
+          ""
+        ],
+        "description": "增加炮塔30%攻击范围",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "particlea": [
+      {
+        "row": [
+          "粒子加速器",
+          0,
+          2048,
+          0,
+          0,
+          ""
+        ],
+        "description": "增加炮塔50%攻击速度",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ],
+    "solenoid": [
+      {
+        "row": [
+          "电磁圈",
+          0,
+          2048,
+          0,
+          0,
+          ""
+        ],
+        "description": "猎梦者距离越近，攻速越快",
+        "cap": 1,
+        "cd": 0,
+        "removable": true
+      }
+    ]
+  }
+}

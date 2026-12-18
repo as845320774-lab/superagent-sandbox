@@ -1,8 +1,19 @@
-import { act, chooseRoom, createGame, tick, type Command, type GameConfig, type Kind } from '../game'
+import {
+  taskComplete,
+  tasks,
+  taskGames,
+  act,
+  chooseRoom,
+  createGame,
+  tick,
+  type Command,
+  type GameConfig,
+  type Kind,
+} from '../game'
 import { BattleClock } from './clock'
 import { getMap, insideRoomAt, stepAvatar, walkable, type Point } from './world'
 
-export type Site = { slot: number; kind: Kind; selling?: boolean }
+export type Site = { slot: number; kind: Kind; level?: number; selling?: boolean }
 // prepare: 开局准备阶段（等所有玩家准备）；select: 大地图选房倒计时；battle: 猎梦者出没后的夜战。
 export type Stage = 'prepare' | 'select' | 'battle'
 
@@ -16,20 +27,34 @@ export class Session {
   titles: GameConfig['floor']['titles']
   furniture: { kind: string; slot: number }[]
   private matchRandom: () => number
+  boxReward = 0
+  task = 0
+  get mission() {
+    return this.games < taskGames ? tasks[this.task] : undefined
+  }
+  get canClaim() {
+    return !!this.mission && taskComplete(this.me, this.task)
+  }
+  claim() {
+    if (!this.canClaim || this.game.paused || this.game.result) return
+    this.task++
+    if (this.task < tasks.length) this.onTask?.(this.task)
+  }
   get seconds() {
     return Math.floor(this.prepMs / 1000)
   }
   site: Site | null = null
   private prepMs = 0
   private lastNow: number | undefined
-  private lastAction = -Infinity
-  private previous = ''
 
   constructor(
     readonly id: string,
     seed: number,
     config: GameConfig,
     inventory: Record<string, number> = {},
+    readonly games = 0,
+    private onSpend?: (kind: string) => void,
+    private onTask?: (step: number) => void,
   ) {
     this.game = createGame(seed, config)
     // 视觉与匹配使用独立随机序列，不改变战斗重放。
@@ -54,8 +79,10 @@ export class Session {
         slot: neighbors[Math.floor(roll() * neighbors.length)],
       }
     })
+    getMap(this.game.config.floor).rooms.forEach((r, i) => (this.game.furniture[r.id] = this.furniture[i]))
     this.matchRandom = roll
     this.me.inventory = { ...inventory }
+    this.me.firstMatch = games === 0
     this.clock = new BattleClock(config.tickMs)
     this.ready = this.game.players.map(() => false)
     this.avatar = { ...getMap(this.game.config.floor).spawn }
@@ -78,7 +105,16 @@ export class Session {
     if (this.stage === 'prepare') this.ready[0] = true
   }
 
-  private occupied = (id: string) => this.game.players.some((p) => p.room === id)
+  available(id: string) {
+    return !this.occupied(id)
+  }
+  private occupied = (id: string) => {
+    while (id) {
+      if (this.game.players.some((p) => p.room === id)) return true
+      id = getMap(this.game.config.floor).rooms.find((r) => r.id === id)?.parent ?? ''
+    }
+    return false
+  }
 
   move(vx: number, vy: number, ms: number) {
     const { config } = this.game
@@ -96,10 +132,10 @@ export class Session {
     return chooseRoom(this.game, id)
   }
 
-  open(slot: number, kind: Kind = 'at') {
+  open(slot: number, kind: Kind = 'at', level = 1) {
     if (!this.me.room || !this.me.locked || this.game.paused || this.game.result) return
     if (slot < -1 || slot >= this.me.slots.length) return
-    this.site = { slot, kind: slot === -1 ? 'door' : this.me.slots[slot]?.kind || kind }
+    this.site = { slot, level, kind: slot === -1 ? 'door' : this.me.slots[slot]?.kind || kind }
   }
 
   shortcut(kind: Kind) {
@@ -114,12 +150,12 @@ export class Session {
     const { game, site } = this
     if (!site || site.slot !== command.slot || (command.action === 'sell' && !site.selling))
       return '请先选中自己的建筑'
-    const key = command.slot + command.action
-    if (this.previous === key && game.elapsedMs - this.lastAction < 1500) return '请稍后再试'
+
     const reason = act(game, command)
     if (!reason) {
-      this.previous = key
-      this.lastAction = game.elapsedMs
+      if (command.action === 'build' && command.kind && game.config.buildings[command.kind][0].blueprint)
+        this.onSpend?.(command.kind)
+
       this.site = null
     }
     return reason
@@ -160,7 +196,12 @@ export class Session {
           const room = map.rooms.find(
             (r) => this.occupied(r.id) && !walkable(map, this.avatar.x, this.avatar.y, (id) => id === r.id),
           )
-          if (room) this.avatar = { ...room.outside }
+          if (room) {
+            let exit = room
+            while (exit.parent && this.occupied(exit.parent))
+              exit = map.rooms.find((r) => r.id === exit.parent)!
+            this.avatar = { ...exit.outside }
+          }
         }
       }
       if (!this.game.result)

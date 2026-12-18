@@ -14,7 +14,7 @@ const assets = new Map([
 ])
 
 const actions = new Map<string, Command['type'][]>([
-  ['PUT /profile', ['settings', 'buy', 'equip']],
+  ['PUT /profile', ['settings','buy','equip','consume','task']],
   ['POST /matches', ['match']],
   ['POST /shop/purchase', ['shop']],
   ['POST /coins/purchase', ['payment']],

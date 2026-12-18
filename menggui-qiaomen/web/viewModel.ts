@@ -1,20 +1,12 @@
-import { quote, type Command, type Game, type Kind, type Level } from '../game'
+import { gameConfig, quote, type Command, type Game, type Kind, type Level } from '../game'
 import type { Session } from './session'
 
-export const lineNames: Record<Kind, string> = {
-  bed: '床',
-  door: '门',
-  at: '炮台',
-  game: '游戏机',
-  mine: '矿场',
-  repair: '维修台',
-  ice: '冰箱',
-  smoney: '取款机',
-  barb: '倒刺',
-}
-
+export const lineNames = Object.fromEntries(
+  Object.entries(gameConfig.buildings).map(([k, v]) => [k, v[0].name]),
+) as Record<Kind, string>
+Object.assign(lineNames, { bed: '床', door: '门', game: '游戏机', at: '炮台', mine: '矿场' })
 export const builds = ['at', 'game', 'mine'] as const
-export const devices = ['repair', 'smoney', 'ice', 'barb'] as const
+
 export const shortcuts = ['bed', 'door', ...builds] as const
 
 export function formatTime(ms: number) {
@@ -68,9 +60,9 @@ export function effect(kind: Kind, row: Level) {
 
 // 所有预览均向引擎询价。提交时由引擎在同一个状态上复核，画面上的置灰不作为扣费依据。
 export function details(s: Session) {
-  const { slot, kind } = s.site!
+  const { slot, kind, level } = s.site!
   const placed = slot === -1 || !!s.me.slots[slot]
-  const command: Command = placed ? { action: 'upgrade', slot } : { action: 'build', slot, kind }
+  const command: Command = placed ? { action: 'upgrade', slot } : { action: 'build', slot, kind, level }
   const { current, next, error } = quote(s.game, command)
   let hint = error
   if (error === '金币不足' && next) hint += '，还差 ' + (next.gold - s.me.gold) + ' 金币，等床或矿场产出'
@@ -84,6 +76,6 @@ export function details(s: Session) {
   if (!hint && kind === 'bed') hint = '升级床可加快金币产出'
   if (!hint && kind === 'game') hint = '闪电可用于建造矿场和高级升级'
   if (!hint && kind === 'mine') hint = '矿场只消耗电'
-  if (!hint && next?.description) hint = '已拥有蓝图 · 本房上限 ' + next.cap + ' 座'
+  if (!hint && next?.blueprint) hint = kind === 'dice' ? '随机变成一种道具' : '本房上限 ' + next.cap + ' 座'
   return { command, placed, current, next, error, hint }
 }

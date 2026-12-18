@@ -114,24 +114,37 @@ try {
     await p.keyboard.press('Enter')
     await txt('已准备')
     for (let i = 0; i < 30 && (await p.locator('.prepare').count()); i++) await step(1000)
-    await txt(MAP)
+    if ((await saved()).profile.stats.games < 3) await txt(MAP)
+    else assert.equal(await p.locator('.mission').count(), 0)
     await step(0)
-    await txt('未完成')
+    if ((await saved()).profile.stats.games < 3) await txt('未完成')
     assert.equal(await p.locator('.team button').count(), 6)
     assert.equal(await p.locator('.bars,time,.mapPick').count(), 0)
     assert.equal(await p.locator('.walker').count(), 6)
+    assert.equal(
+      await p.locator('.world').getAttribute('data-map'),
+      (await saved()).profile.stats.wins ? 'map2' : 'map26',
+    )
     assert.equal(await p.locator('.countdown').innerText(), '30')
   }
   const enterRoom = async (keyboard = false) => {
     const box = await p.locator('.stick').boundingBox()
     const x = box.x + box.width / 2,
       y = box.y + box.height / 2
-    const path = [
-      ['ArrowUp', 0, -1, 6],
-      ['ArrowRight', 1, 0, 3],
-      ['ArrowDown', 0, 1, 2],
-      ['ArrowRight', 1, 0, 2],
-    ]
+    const path =
+      (await saved()).profile.stats.wins === 1
+        ? [
+            ['ArrowDown', 0, 1, 3],
+            ['ArrowRight', 1, 0, 4],
+            ['ArrowUp', 0, -1, 3],
+            ['ArrowRight', 1, 0, 1],
+          ]
+        : [
+            ['ArrowUp', 0, -1, 6],
+            ['ArrowRight', 1, 0, 3],
+            ['ArrowDown', 0, 1, 2],
+            ['ArrowRight', 1, 0, 2],
+          ]
     const before = await p.locator('.bot').first().getAttribute('style')
     for (const [key, dx, dy, n] of path) {
       if (keyboard) await p.keyboard.down(key)
@@ -220,9 +233,9 @@ try {
   await click('关闭')
   await click('孙小美 角色与皮肤')
   await p.getByText('小狸', { exact: true }).click()
-  await click('获取')
+  assert.ok(await btn('获取').isDisabled())
   await synced()
-  assert.equal((await saved()).profile.skinFragments, 69)
+  assert.equal((await saved()).profile.skinFragments, 0)
   await click('返回')
   await click('进入大楼')
   await click('商店')
@@ -240,13 +253,15 @@ try {
   await click('道具')
   await click('维修台 购买')
   await click('确认购买')
-  await btn('维修台 已拥有').waitFor()
+  await txt('拥有 11')
   await click('黑科技')
   await btn('冰箱 购买').waitFor()
-  await click('猛鬼工坊')
+  await snap('black')
+  await click('蜜獾工坊')
   await txt('瞭望台')
+  await snap('workshop')
   await click('高科技')
-  await txt('拥有 1')
+  await txt('拥有 3/20')
   await click('概率公示')
   assert.equal(await p.locator('dialog li').count(), 37)
   await click('关闭')
@@ -256,23 +271,29 @@ try {
   await p.reload()
   await click('进入大楼')
   await click('商店')
-  await btn('维修台 已拥有').waitFor()
+  await txt('拥有 11')
   const profile = (await saved()).profile
-  assert.deepEqual([profile.ghostCoin, profile.selectedSkins[0], profile.settings.music], [50, 1, false])
+  assert.deepEqual([profile.ghostCoin, profile.selectedSkins[0], profile.settings.music], [50, 0, false])
   await click('返回')
-  console.log('PASS 商店扣款/不足、模拟支付确认/取消、流水、皮肤与设置跨刷新')
+  console.log('PASS 商店扣款/不足、模拟支付确认/取消、流水、初始碎片不足和设置跨刷新')
   await p.setViewportSize({ width: 360, height: 640 })
   await start(51)
   await snap('spawn')
   await lockIn()
+  await click('领取')
+  await txt('2.升级湿冷小床')
+  await snap('mission')
   await step(1000)
   await click('床')
   assert.ok(await btn('升级').isDisabled())
   await step(25000)
   await click('升级')
   await txt('升级成功 · 湿冷小床')
+  await click('领取')
+  await txt('3.升级铁门2')
   await step(8000)
   await click('门')
+  await snap('door')
   await click('升级')
   await step(8000)
   await emptyTile().click()
@@ -280,6 +301,25 @@ try {
   await btn('炮台 笤帚炮台 1级').waitFor()
   await step(5000)
   await snap('night')
+  const view = p.locator('.worldView')
+  const scaleBefore = await p.locator('.world').evaluate((e) => e.style.transform)
+  const touch = await context.newCDPSession(p)
+  const rect = await view.boundingBox()
+  for (const [type, span] of [
+    ['touchStart', 30],
+    ['touchMove', 55],
+    ['touchEnd', 0],
+  ]) {
+    await touch.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: span
+        ? [-1, 1].map((sign, id) => ({ id, x: rect.x + rect.width / 2 + sign * span, y: rect.y + 35 }))
+        : [],
+    })
+  }
+  await touch.detach()
+  await p.waitForTimeout(80)
+  assert.notEqual(await p.locator('.world').evaluate((e) => e.style.transform), scaleBefore)
   await click('返回 / 暂停')
   const time = await p.locator('time').innerText()
   await step(20000)
@@ -294,10 +334,16 @@ try {
   await txt('按当前等级价格折半返还')
   await click('确认拆除')
   await emptyTile().waitFor()
+  await emptyTile().click()
+  await click('修勾魔盒')
+  await snap('box')
+  await click('开盒')
+  await synced()
+  assert.equal((await saved()).profile.inventory.dice, 2)
   await click('返回 / 暂停')
   await click('返回主界面')
   assert.equal((await saved()).profile.stats.games, 0)
-  console.log('PASS 360x640 摇杆进房→锁门→升床/门→建炮→暂停冻结→看队友→拆除→退出')
+  console.log('PASS 360x640 摇杆进房→锁门→升床/门→建炮→暂停冻结→看队友→拆除→开盒→退出，双指缩放')
   await p.setViewportSize({ width: 1280, height: 800 })
   await snap('desktop')
   await start()
@@ -313,40 +359,44 @@ try {
   assert.equal(await p.locator('.countdown').innerText(), '1')
   await step(1000)
   await loss()
-  assert.equal((await saved()).profile.ghostCoin, 60)
+  assert.equal((await saved()).profile.ghostCoin, 70)
   assert.equal((await saved()).profile.stats.games, 1)
   console.log('PASS 1280x800 超时失败，安慰奖 +10')
   await context.setOffline(true)
   await p.reload()
   await p.setViewportSize({ width: 390, height: 844 })
-  await start(5)
+  await txt('第2局解锁')
+  await snap('claim')
+  await p.locator('.skinLinks button').nth(1).click()
+  assert.equal((await saved()).profile.selectedCharacter, 1)
+  await start(4952)
   await lockIn()
   await step(1000)
   await click('床')
   assert.ok(await btn('升级').isDisabled())
   await step(25000)
   await click('升级')
-  await step(100000)
-  await click('游戏机')
-  await click('建造')
-  await step(130000)
+  await step(104000)
   await emptyTile().click()
+  await click('黑科技')
   await click('倒刺')
-  await txt('需在楼内商店购买倒刺蓝图')
+  await snap('insufficient')
+  assert.ok(await btn('建造').isDisabled())
+  await click('基础')
   await click('维修台')
   await snap('blueprint')
   await click('建造')
   await txt('建造成功 · 维修台')
   assert.equal(await p.locator('[data-value=power]').innerText(), '0')
-  console.log('PASS 离线读取已购买蓝图、未购买拦截、游戏机产电、消耗 65 电建造维修台')
-  await step(44000)
+  console.log('PASS 离线读取库存、不足拦截、随机游戏机产电、消耗 65 电建造维修台')
+  await step(110000)
   await txt('赢得')
-  await txt('+19')
+  await txt('+16')
   await snap('win')
   await click('返回主页')
   const offline = await saved()
-  assert.equal(offline.pending.length, 1)
-  assert.equal(offline.profile.ghostCoin, 79)
+  assert.equal(offline.pending.length, 3)
+  assert.equal(offline.profile.ghostCoin, 86)
   await context.setOffline(false)
   await synced()
   await p.reload()
@@ -354,10 +404,14 @@ try {
   await click('排行榜')
   await p.locator('.ranking .good').waitFor()
   assert.deepEqual((await saved()).profile.stats, { games: 2, wins: 1 })
+  const after = (await saved()).profile
+  assert.equal(after.inventory.repair, 10)
+  assert.equal(after.inventory.dice, offline.profile.inventory.dice)
+  assert.equal(after.selectedCharacter, 1)
   const request = await fetch(url + '/api/v1/matches', { headers: { 'X-Device-Id': offline.device } })
   assert.deepEqual(
     (await request.json()).matches.map((m) => m.reward),
-    [19, 10],
+    [16, 10],
   )
   await click('返回')
   await p.setViewportSize({ width: 1080, height: 1920 })
@@ -377,23 +431,32 @@ try {
   console.log('PASS 1080x1920 键盘开局、准备、走廊进房锁门、暂停和退出')
   await p.setViewportSize({ width: 390, height: 844 })
   await snap('returning')
-  await start(6)
+  await start(12)
+  await snap('map2')
   await lockIn()
-  await step(60000)
+  await step(38000)
+  await click('快速修复')
+  await step(1000)
+  // 修复倒计时按剩余秒向上取整：首帧可能只校准时钟，允许 19/20 秒的边界差。
+  assert.match(await btn('快速修复').innerText(), /^(19|20)秒$/)
+  assert.ok(await btn('快速修复').isDisabled())
+  await snap('repair')
+  await step(21000)
   await loss()
-  assert.equal((await saved()).profile.ghostCoin, 89)
+  assert.equal((await saved()).profile.ghostCoin, 96)
   await start()
   await step(30000)
   await loss()
   assert.equal((await saved()).profile.stats.games, 4)
   await click('开始游戏')
   await txt('普通地图选择')
+  await snap('maps')
   assert.doesNotMatch(await p.locator('body').innerText(), /Buff/)
   await click('经典地图 开始')
   await txt('普通模式')
-  console.log('PASS 破门失败安慰奖 +10、3 盘直达匹配、4 盘地图选择')
+  console.log('PASS 快速修复、冷却、破门失败安慰奖 +10、3 盘直达匹配、4 盘地图选择')
   assert.deepEqual(errors, [])
-  console.log('PASS 390x844 断网重载→300秒天亮胜利→本地结算+19→恢复自动补传→榜单，无页面异常')
+  console.log('PASS 390x844 断网重载→击杀胜利→本地结算+16→恢复自动补传→榜单，无页面异常')
 } finally {
   if (browser) await browser.close()
   if (proc.exitCode === null) {

@@ -206,17 +206,21 @@ test('顶配游戏机和钻石矿单房上限 1，拆掉亦需等待原有 60 �
   }
 })
 
-test('修复等待三秒，每次五分之一，升级立即回满并清除修复计时', () => {
+test('手动修复五秒内分二十次回复一半，冷却二十秒，升级立即回满', () => {
   const g = room(true),
     p = g.players[0]
   reject(g, repair, /满血/)
   p.doorHp = 2
   run(g, repair)
   reject(g, repair, /修复中/)
-  tick(g, 29)
+  tick(g, 2)
   assert.equal(p.doorHp, 2)
   tick(g)
-  assert.equal(p.doorHp, 12)
+  assert.equal(p.doorHp, 3.25)
+  tick(g, 47)
+  assert.equal(p.doorHp, 27)
+  reject(g, repair, /冷却中 · 15秒/)
+  tick(g, 150)
   run(g, repair)
   run(g, upgrade(-1))
   assert.deepEqual([p.doorHp, p.repairEndMs], [80, 0])

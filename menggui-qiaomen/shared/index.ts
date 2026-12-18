@@ -1,9 +1,12 @@
+import classic from './classic.json'
 import catalog from './catalog.json'
 
 /** 同一配置打进离线客户端和启动配置包。数据投影见 scripts/extract-meta.mjs。 */
 export const metaConfig = {
   ...catalog,
-  version: '2.5.21-classic.3',
+  shop: classic.shop,
+  economy: { ...catalog.economy, initialSkinFragments: 0 },
+  version: '2.5.21-classic.4',
   // ORDER §0.0：模拟支付（演示），人民币价格单位为分，均待产品确认。
   packs: [
     { id: 'small', coins: 60, priceFen: 600 },
@@ -29,6 +32,8 @@ export const metaConfig = {
 }
 
 export interface Profile {
+  taskProgress: number
+  claimed: number[]
   ghostCoin: number
   skinFragments: number
   hunterFragments: number
@@ -45,6 +50,8 @@ export type Command =
   | { type: 'settings'; id: string; music: boolean; sound: boolean }
   | { type: 'buy' | 'equip'; id: string; character: number; skin: number }
   | { type: 'match'; matchId: string; win: boolean; durationSec: number }
+  | { type: 'consume'; id: string; sku: string }
+  | { type: 'task'; id: string; step: number }
   | { type: 'shop'; id: string; sku: string }
   | { type: 'payment'; id: string; packId: string; confirmed: true }
 
@@ -65,10 +72,12 @@ const { characters, economy, shop, packs } = metaConfig
 
 export function newProfile(): Profile {
   return {
+    taskProgress: 0,
+    claimed: [0],
     ghostCoin: 0,
     skinFragments: economy.initialSkinFragments,
     hunterFragments: 0,
-    inventory: Object.fromEntries(shop.map((item) => [item.id, 0])),
+    inventory: Object.fromEntries(shop.map((item) => [item.id, item.initial])),
     selectedCharacter: 0,
     selectedSkins: characters.map(() => 0),
     ownedSkins: characters.map(() => [0]),
@@ -78,6 +87,22 @@ export function newProfile(): Profile {
   }
 }
 
+// 原有档案中的已购蓝图和已装备皮肤保留。仅旧版缺少的字段需要迁移。
+export function migrate(p: Profile) {
+  if (!p.claimed) {
+    p.claimed = [0, 1, 2, 3, 4, 5]
+    p.taskProgress = 0
+    p.inventory = { ...newProfile().inventory, ...p.inventory }
+  }
+  return p
+}
+export function characterState(p: Profile, index: number) {
+  if (index === p.selectedCharacter) return '使用中'
+  if (p.claimed.includes(index)) return '使用'
+  const need = classic.unlock[index - 1]
+  if (!need) return '未开放'
+  return p.stats.games >= need ? '领取' : '第' + need + '局解锁'
+}
 // §7 表 7-9 + §8.14.2。局内金币和未证实的模式加成不参与经典地图结算。
 export function rewardFor(win: boolean, durationSec: number): number {
   if (!win) return metaConfig.consolation
@@ -115,7 +140,8 @@ export function parseCommand(input: unknown): Command {
   const { id, type, matchId, music, sound, character, skin, win, durationSec, sku, packId, confirmed } = c
   switch (type) {
     case 'settings':
-      if (keys !== 4 || !validId(id) || typeof music !== 'boolean' || typeof sound !== 'boolean') return invalid()
+      if (keys !== 4 || !validId(id) || typeof music !== 'boolean' || typeof sound !== 'boolean')
+        return invalid()
       return { type, id, music, sound }
     case 'buy':
     case 'equip':
@@ -142,6 +168,18 @@ export function parseCommand(input: unknown): Command {
       )
         return invalid()
       return { type, matchId, win, durationSec }
+    case 'task':
+      if (
+        keys !== 3 ||
+        !validId(id) ||
+        typeof c.step !== 'number' ||
+        !Number.isInteger(c.step) ||
+        c.step < 1 ||
+        c.step >= classic.tasks.length
+      )
+        return invalid()
+      return { type, id, step: c.step }
+    case 'consume':
     case 'shop':
       if (keys !== 3 || !validId(id) || !validId(sku)) return invalid()
       if (!shop.some((s) => s.id === sku)) throw new RuleError(404, 'UNKNOWN_SKU', '商品不存在')
@@ -167,6 +205,11 @@ export function applyCommand(current: Profile, cmd: Command): CommandResult {
     case 'buy':
     case 'equip': {
       const { character, skin } = action
+      if (!profile.claimed.includes(character)) {
+        if (characterState(profile, character) !== '领取' || action.type !== 'equip' || skin !== 0)
+          throw new RuleError(409, 'LOCKED', '请先解锁并领取角色')
+        profile.claimed.push(character)
+      }
       const owned = profile.ownedSkins[character]
       if (action.type === 'buy') {
         if (owned.includes(skin)) throw new RuleError(409, 'ALREADY_OWNED', '已拥有该皮肤')
@@ -184,12 +227,31 @@ export function applyCommand(current: Profile, cmd: Command): CommandResult {
     case 'match':
       reward = rewardFor(action.win, action.durationSec)
       profile.stats.games++
-      if (action.win) profile.stats.wins++
+      if (action.win) {
+        profile.stats.wins++
+        // Pi: u.range(1,3,true) 的上界不含 3。用局号固定一次抽取，离线重试一致。
+        let hash = 0
+        for (const ch of action.matchId) hash = (Math.imul(31, hash) + ch.charCodeAt(0)) >>> 0
+        profile.inventory.dice = Math.min(20, profile.inventory.dice + 1 + (hash % 2))
+      }
       profile.ghostCoin += reward
+      break
+    case 'task':
+      if (profile.stats.games >= classic.taskGames || profile.taskProgress + 1 !== action.step)
+        throw new RuleError(409, 'TASK', '任务进度无效')
+      profile.taskProgress++
+      profile.ghostCoin += 5
+      break
+    case 'consume':
+      if (!(profile.inventory[action.sku] > 0) || !classic.menu.flat().includes(action.sku + '_1'))
+        throw new RuleError(409, 'EMPTY', '道具库存不足')
+      profile.inventory[action.sku]--
       break
     case 'shop': {
       const item = shop.find((s) => s.id === action.sku)!
-      if (profile.inventory[item.id] >= item.cap) throw new RuleError(409, 'ALREADY_OWNED', '已拥有该道具')
+      if (!item.price) throw new RuleError(409, 'UNAVAILABLE', '暂不可购买')
+      if (item.cap && profile.inventory[item.id] >= item.cap)
+        throw new RuleError(409, 'ALREADY_OWNED', '已拥有该道具')
       if (profile.ghostCoin < item.price) throw new RuleError(409, 'NOT_ENOUGH', '猛鬼币不足')
       profile.ghostCoin -= item.price
       profile.inventory[item.id]++

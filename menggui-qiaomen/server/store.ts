@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { applyCommand, metaConfig, newProfile, RuleError, type Command, type Profile } from '../shared'
+import { applyCommand, migrate, metaConfig, newProfile, RuleError, type Command, type Profile } from '../shared'
 
 export class Store {
   private readonly db: DatabaseSync
@@ -37,7 +37,7 @@ export class Store {
 
   profile(device: string): Profile {
     const row = this.db.prepare('SELECT snapshot FROM profiles WHERE device = ?').get(device)
-    return row ? JSON.parse(String(row.snapshot)) : newProfile()
+    return row ? migrate(JSON.parse(String(row.snapshot))) : newProfile()
   }
 
   /** 整次读改写与流水使用同一个 SQLite 写事务，断开连接后的重试仍以原操作号识别。 */

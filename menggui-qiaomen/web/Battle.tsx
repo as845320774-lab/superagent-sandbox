@@ -2,6 +2,7 @@ import {
   memo,
   useEffect,
   useReducer,
+  useState,
   useRef,
   type CSSProperties,
   type MouseEvent as ReactMouseEvent,
@@ -9,10 +10,10 @@ import {
   type RefObject,
 } from 'react'
 import { sound } from './sound'
-import { xpNeeded, quote, type Kind, type Game } from '../game'
+import { act, repairScale, menu, xpNeeded, quote, type Kind, type Game } from '../game'
 import { type Session } from './session'
-import { Icon, Modal } from './ui'
-import { builds, devices, details, effect, getTime, lineNames, shortcuts } from './viewModel'
+import { Icon, Modal, symbols, type IconName } from './ui'
+import { details, effect, getTime, lineNames, shortcuts } from './viewModel'
 import { centerOf, getMap, TILE, type MapGeo, type Point, type RoomGeo } from './world'
 import { Building, Hero, Ghost } from './art'
 import { type Profile, metaConfig } from '../shared'
@@ -44,7 +45,17 @@ const Asset = memo(function Asset({ kind, level = 1 }: { kind: Kind; level?: num
     case 'barb':
       return <Icon name={kind} />
     default:
-      return <Building kind={kind} level={level} />
+      if (Object.hasOwn(symbols, kind)) return <Icon name={kind as IconName} />
+      if (['at', 'door', 'bed', 'game', 'mine'].includes(kind)) return <Building kind={kind} level={level} />
+      if (['doubleAt', 'frogAt', 'gatling', 'quirkyGunAt', 'mechlhxq'].includes(kind))
+        return <Building kind="at" level={level} />
+      if (['dogtailgrass', 'bigdogtailgrass', 'grave', 'watchtower', 'entrapment'].includes(kind))
+        return <Fixture kind={kind + '_1'} />
+      return (
+        <i aria-hidden className="itemGlyph">
+          {lineNames[kind].slice(0, 2)}
+        </i>
+      )
   }
 })
 const StillFace = memo(function StillFace({ i, p }: { i: number; p: Profile }) {
@@ -181,7 +192,7 @@ function Hud({
             <span>
               <Ghost />
             </span>
-            <b>猎梦者</b>
+            <b>猎梦者 Lv.{h.level}</b>
             <strong>
               {Math.ceil(h.hp)}/{h.maxHp}
             </strong>
@@ -208,10 +219,24 @@ function Hud({
           </button>
         ))}
       </nav>
-      <div className="mission">
-        <span>{!me.room ? '1. 猎梦者来了，进入一间空房间，上床' : '击败猎梦者或抵御至天亮'}</span>
-        <b>未完成</b>
-      </div>
+      {s.mission && (
+        <div className="mission">
+          <span>{s.task === 0 ? '1. 猎梦者来了，进入一间空房间，上床' : s.mission}</span>
+          {s.canClaim ? (
+            <button
+              className="claim"
+              onClick={() => {
+                s.claim()
+                draw()
+              }}
+            >
+              领取
+            </button>
+          ) : (
+            <b>未完成</b>
+          )}
+        </div>
+      )}
     </header>
   )
 }
@@ -327,11 +352,7 @@ function BattleRoom({ s, profile, draw, room }: Controls & { profile: Profile; r
               ? { kind: 'bed' as Kind, level: 1, cycleStartMs: 0, lastShotMs: -1, lastYieldMs: -1 }
               : null
           const recent = b && b.lastShotMs >= 0 && g.elapsedMs - b.lastShotMs < 300
-          const output =
-            b &&
-            (b.kind === 'bed' || b.kind === 'game' || b.kind === 'mine') &&
-            b.lastYieldMs > 0 &&
-            g.elapsedMs - b.lastYieldMs < 400
+          const output = b && b.lastYieldMs > 0 && g.elapsedMs - b.lastYieldMs < 400
           const level = b && g.config.buildings[b.kind][b.level - 1]
           return (
             <button
@@ -390,7 +411,12 @@ function BattleRoom({ s, profile, draw, room }: Controls & { profile: Profile; r
       {p && (
         <button
           style={{ left: (room.doorX - room.x) * TILE, top: (room.doorY - room.y) * TILE }}
-          className={'mapGate ' + (doorHit ? ' ouch' : '') + (mine && s.site?.slot === -1 ? ' selected' : '')}
+          className={
+            'mapGate ' +
+            (p.slots.some((b) => b?.kind === 'ice') ? ' frozenGate ' : '') +
+            (doorHit ? ' ouch' : '') +
+            (mine && s.site?.slot === -1 ? ' selected' : '')
+          }
           disabled={!locked}
           aria-hidden={mine ? undefined : true}
           tabIndex={mine ? undefined : -1}
@@ -401,7 +427,9 @@ function BattleRoom({ s, profile, draw, room }: Controls & { profile: Profile; r
           aria-label={'门 ' + p.door.level + '级'}
         >
           <Asset kind="door" level={p.door.level} />
-          <small>{p.repairEndMs ? '修复中' : p.door.level + '级'}</small>
+          <small>
+            {p.shieldUntil > g.elapsedMs ? '无敌' : p.repairEndMs ? '修复中' : p.door.level + '级'}
+          </small>
           {mine && <Meter hp={p.doorHp} max={g.config.buildings.door[p.door.level - 1].hp} />}
         </button>
       )}
@@ -421,7 +449,16 @@ function GhostSprite({ g, tile }: { g: Game; tile: number }) {
       aria-label="猎梦者"
     >
       <span>
-        猎梦者 Lv.{h.level}
+        猎梦者 Lv.{h.level}{' '}
+        {h.frozenUntil > g.elapsedMs
+          ? '受控'
+          : h.phase === 'heal'
+            ? '回血'
+            : h.phase === 'retreat'
+              ? '撤退'
+              : h.rageUntil > g.elapsedMs
+                ? '狂暴'
+                : ''}
         <Meter hp={h.hp} max={h.maxHp} />
       </span>
       <div>
@@ -453,14 +490,16 @@ function WorldMap({
   const height = viewRef.current?.clientHeight ?? 0
   const picking = !me.room
 
-  const zoom = picking ? width / (7.1 * TILE) || 1 : 1
+  const [scale, setScale] = useState(1)
+  const pinch = useRef<{ distance: number; scale: number } | null>(null)
+  const zoom = (picking ? width / (7.1 * TILE) || 1 : 1) * scale
   const tile = TILE
   const worldW = map.width * TILE,
     worldH = map.height * TILE
-  const offX = picking ? width / 2 - camera.x * zoom : -camera.x
-  const offY = picking ? height * 0.48 - camera.y * zoom : -camera.y
+  const offX = picking ? width / 2 - camera.x * zoom : width / 2 - (camera.x + width / 2) * zoom
+  const offY = picking ? height * 0.48 - camera.y * zoom : height / 2 - (camera.y + height / 2) * zoom
   const preview = (step: number, iceOnly = false) => {
-    const targets = map.rooms.filter((r) => !g.players.some((p) => p.room === r.id))
+    const targets = map.rooms.filter((r) => s.available(r.id))
     if (!targets.length) return
     const icy = targets.find((r) => s.furniture[map.rooms.indexOf(r)].kind === 'ice_1')
     const current = targets.findIndex((r) => r.bed.x * TILE === camera.x && r.bed.y * TILE === camera.y)
@@ -517,6 +556,30 @@ function WorldMap({
     <div
       className="worldView"
       ref={viewRef}
+      onTouchStart={(e) => {
+        if (e.touches.length !== 2) return
+        const [a, b] = Array.from(e.touches)
+        drag.current = null
+        dragged.current = true
+        pinch.current = {
+          distance: Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)),
+          scale,
+        }
+      }}
+      onTouchMove={(e) => {
+        if (e.touches.length !== 2 || !pinch.current) return
+        const [a, b] = Array.from(e.touches)
+        setScale(
+          clamp(
+            (pinch.current.scale * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)) /
+              pinch.current.distance,
+            0.6,
+            1.6,
+          ),
+        )
+      }}
+      onTouchEnd={() => (pinch.current = null)}
+      onTouchCancel={() => (pinch.current = null)}
       onPointerDown={panDown}
       onPointerMove={panMove}
       onPointerUp={panUp}
@@ -524,6 +587,7 @@ function WorldMap({
       onClick={tapFloor}
     >
       <div
+        data-map={g.config.floor.id}
         className="world"
         style={
           {
@@ -544,9 +608,10 @@ function WorldMap({
         )}
         <GhostSprite g={g} tile={tile} />
         {picking &&
+          s.games === 0 &&
           g.config.floor.guide.map(
             ([row, col, angle], i) =>
-              map.tiles[row][col] === 0 &&
+              (map.tiles[row][col] === 0 || map.owner[row][col]) &&
               i === Math.floor(g.elapsedMs / 400) % g.config.floor.guide.length && (
                 <span
                   key={i}
@@ -587,9 +652,7 @@ function WorldMap({
           <button className="switchRoom next" aria-label="下一间空房" onClick={() => preview(1)}>
             ❯❯
           </button>
-          {map.rooms.some(
-            (r, i) => s.furniture[i].kind === 'ice_1' && !g.players.some((p) => p.room === r.id),
-          ) && (
+          {map.rooms.some((r, i) => s.furniture[i].kind === 'ice_1' && s.available(r.id)) && (
             <button className="icePreview" aria-label="查看冰门房间" onClick={() => preview(1, true)}>
               ❄
             </button>
@@ -701,6 +764,8 @@ function Dock({
         )}
       </nav>
     )
+  const repair = { action: 'repair', slot: -1 } as const
+  const wait = Math.ceil((me.repairReadyMs - s.game.elapsedMs) / 1000)
   return (
     <nav className="dock" aria-label="建造">
       {shortcuts.map((kind) => (
@@ -721,12 +786,31 @@ function Dock({
           {lineNames[kind]}
         </button>
       ))}
+      <button
+        aria-label="快速修复"
+        disabled={!!quote(s.game, repair).error || !!s.site}
+        onClick={() => {
+          tell(act(s.game, repair) || '正在修复门')
+          draw()
+        }}
+      >
+        <span>
+          <Icon name="repair" />
+        </span>
+        {wait > 0 ? wait + '秒' : '修复'}
+      </button>
     </nav>
   )
 }
 
 function Menu({ s, draw, tell }: Controls) {
   const { kind, slot, selling } = s.site!
+  const [tab, setTab] = useState(() =>
+    Math.max(
+      0,
+      menu.findIndex((group) => group.includes(kind + '_1')),
+    ),
+  )
   const { command, placed, current, next, error, hint } = details(s)
   const close = () => {
     s.site = null
@@ -741,7 +825,9 @@ function Menu({ s, draw, tell }: Controls) {
           ? '拆除成功'
           : cmd.action === 'repair'
             ? '正在修复门'
-            : (cmd.action === 'build' ? '建造成功 · ' : '升级成功 · ') + next?.name,
+            : cmd.action === 'build' && kind === 'dice'
+              ? '获得 · ' + s.game.config.buildings[s.me.slots[slot]!.kind][s.me.slots[slot]!.level - 1].name
+              : (cmd.action === 'build' ? '建造成功 · ' : '升级成功 · ') + next?.name,
       )
     draw()
   }
@@ -782,39 +868,44 @@ function Menu({ s, draw, tell }: Controls) {
         <>
           {!placed && (
             <>
-              <div className="options">
-                {builds.map((k) => (
+              <div className="categories">
+                {['基础', '矿场', '高科技', '黑科技', '蜜獾工坊'].map((label, i) => (
                   <button
-                    key={k}
-                    className={kind === k ? 'selected' : ''}
+                    key={label}
+                    aria-pressed={tab === i}
                     onClick={() => {
-                      s.open(slot, k)
+                      const [k, l] = menu[i][0].split('_')
+                      setTab(i)
+                      s.open(slot, k as Kind, +l)
                       draw()
                     }}
                   >
-                    <span>
-                      <Asset kind={k} />
-                    </span>
-                    {lineNames[k]}
+                    {label}
                   </button>
                 ))}
               </div>
-              <div className="options devices">
-                {devices.map((k) => (
-                  <button
-                    key={k}
-                    className={kind === k ? 'selected' : ''}
-                    onClick={() => {
-                      s.open(slot, k)
-                      draw()
-                    }}
-                  >
-                    <span>
-                      <Asset kind={k} />
-                    </span>
-                    {lineNames[k]}
-                  </button>
-                ))}
+              <div className="options choices">
+                {menu[tab].map((key) => {
+                  const [id, num] = key.split('_'),
+                    k = id as Kind,
+                    l = +num
+                  const row = s.game.config.buildings[k][l - 1]
+                  return (
+                    <button
+                      key={key}
+                      className={kind === k && s.site!.level === l ? 'selected' : ''}
+                      onClick={() => {
+                        s.open(slot, k, l)
+                        draw()
+                      }}
+                    >
+                      <span>
+                        <Asset kind={k} level={l} />
+                      </span>
+                      {k === 'mine' ? row.name : lineNames[k]}
+                    </button>
+                  )
+                })}
               </div>
             </>
           )}
@@ -850,10 +941,20 @@ function Menu({ s, draw, tell }: Controls) {
               </b>
             </div>
           )}
+          {next?.blueprint && (
+            <div className="stock">
+              拥有 {s.me.inventory[kind] ?? 0} ·{' '}
+              {kind === 'dice'
+                ? '本局已开 ' + s.me.boxes + '/4'
+                : '可建造 ' + s.me.slots.filter((b) => b?.kind === kind).length + '/' + next.cap}
+            </div>
+          )}
           <p className={error ? 'warning' : ''}>{hint}</p>
           {fix && (
             <p>
-              修复无需消耗 · {s.game.config.repairMs / 1000} 秒恢复 {s.game.config.repairFraction * 100}% 门血
+              修复 · {s.game.config.repairMs / 1000} 秒恢复{' '}
+              {s.game.config.repairFraction * 100 * repairScale(s.game, s.me)}% 门血 · 冷却{' '}
+              {s.game.config.repairCooldownMs / 1000} 秒
               {fix.error && ' · ' + fix.error}
             </p>
           )}
@@ -875,7 +976,7 @@ function Menu({ s, draw, tell }: Controls) {
               </button>
             )}
             <button className="btn mint" disabled={!!error} onClick={() => submit()}>
-              {placed ? '升级' : '建造'}
+              {placed ? '升级' : kind === 'dice' ? '开盒' : '建造'}
             </button>
           </div>
         </>

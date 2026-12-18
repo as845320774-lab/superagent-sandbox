@@ -14,6 +14,7 @@ export type RoomGeo = {
   doorX: number
   doorY: number
   rotation: number
+  parent: string
   outside: Point
 }
 export type MapGeo = {
@@ -41,7 +42,7 @@ const cache = new WeakMap<Floor, MapGeo>()
 export function layout(source: Floor): MapGeo {
   const known = cache.get(source)
   if (known) return known
-  const { tiles } = source
+  const tiles = source.tiles.map((line) => line.map((code) => (code === 11 || code === 12 ? 0 : code)))
   const owner = tiles.map((row) => row.map(() => ''))
   const rooms: RoomGeo[] = []
   tiles.forEach((line, row) =>
@@ -62,12 +63,27 @@ export function layout(source: Floor): MapGeo {
           cells.push({ row: y, col: x })
         }
       }
-      if (doors.size !== 1) throw Error('房门数据异常 ' + id)
-      const [key] = doors
+      // 套间的公共墙上可能有两扇门。优先外门，否则按旋转方向判断归属。
+      if (!doors.size) throw Error('房门数据异常 ' + id)
+      const key =
+        [...doors].find((k) => {
+          const r = Math.floor(k / line.length),
+            c = k % line.length
+          return dirs.some(([dx, dy]) => tiles[r + dy][c + dx] === 0)
+        }) ??
+        [...doors].find((k) => {
+          const r = Math.floor(k / line.length),
+            c = k % line.length
+          const [dx, dy] = dirs[tiles[r][c] - 15]
+          return owner[r - dy][c - dx] === id
+        }) ??
+        [...doors][0]
       const dc = key % line.length,
         dr = Math.floor(key / line.length)
       owner[dr][dc] = id
-      const exit = dirs.find(([dx, dy]) => tiles[dr + dy][dc + dx] === 0)
+      const exit =
+        dirs.find(([dx, dy]) => tiles[dr + dy][dc + dx] === 0) ??
+        dirs.find(([dx, dy]) => tiles[dr + dy][dc + dx] === 1 && owner[dr + dy][dc + dx] !== id)
       if (!exit) throw Error('门外没有走廊 ' + id)
       const xs = cells.map((c) => c.col),
         ys = cells.map((c) => c.row)
@@ -87,10 +103,12 @@ export function layout(source: Floor): MapGeo {
         doorX: dc + 0.5,
         doorY: dr + 0.5,
         rotation: (tiles[dr][dc] - 15) * 90,
+        parent: '',
         outside: center([dr + exit[1], dc + exit[0]]),
       })
     }),
   )
+  for (const r of rooms) r.parent = owner[Math.floor(r.outside.y)][Math.floor(r.outside.x)]
   const starts = source.players.map(center)
   const map = {
     tiles,
@@ -106,11 +124,22 @@ export function layout(source: Floor): MapGeo {
   return map
 }
 
-// 队友可经过自己目标房间，猎梦者只经过走廊与起止门格。
+// 队友与猎梦者经走廊、起止房及其外间寻路。
 export function route(map: MapGeo, from: Point, to: Point, room?: string): Point[] {
   const key = (p: Point) => Math.floor(p.y) * map.width + Math.floor(p.x)
   const start = key(from),
     goal = key(to)
+  const allowed = new Set<string>()
+  for (let id of [
+    room,
+    map.owner[Math.floor(from.y)]?.[Math.floor(from.x)],
+    map.owner[Math.floor(to.y)]?.[Math.floor(to.x)],
+  ]) {
+    while (id && !allowed.has(id)) {
+      allowed.add(id)
+      id = map.rooms.find((r) => r.id === id)?.parent
+    }
+  }
   const prev = new Map([[start, -1]])
   const queue = [start]
   for (const k of queue) {
@@ -121,7 +150,7 @@ export function route(map: MapGeo, from: Point, to: Point, room?: string): Point
       const x = col + dx,
         y = row + dy,
         n = y * map.width + x
-      if (prev.has(n) || (n !== goal && map.tiles[y]?.[x] !== 0 && map.owner[y]?.[x] !== room)) continue
+      if (prev.has(n) || (n !== goal && map.tiles[y]?.[x] !== 0 && !allowed.has(map.owner[y]?.[x]))) continue
       if (x < 0 || y < 0 || x >= map.width || y >= map.height) continue
       queue.push(n)
       prev.set(n, k)

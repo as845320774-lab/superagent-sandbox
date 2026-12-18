@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
+import { characterState } from '../shared'
+import { classicMap } from '../game'
 import { Archive, uid } from './archive'
 import { sound } from './sound'
 import { Battle } from './Battle'
@@ -182,9 +184,18 @@ function Home({ go, tell, dress, start }: Nav & { dress: (i: number) => void; st
         {p.stats.games > 0 && (
           <nav className="skinLinks" aria-label="角色与皮肤">
             {c.characters.map((ch, i) => (
-              <button key={ch.id} onClick={() => dress(i)}>
+              <button
+                key={ch.id}
+                onClick={() => {
+                  const state = characterState(p, i)
+                  if (state === '领取' || state === '使用')
+                    archive.commit({ type: 'equip', id: uid(), character: i, skin: p.selectedSkins[i] })
+                  else if (state === '使用中') dress(i)
+                  else tell(state)
+                }}
+              >
                 <Hero who={i} skin={p.selectedSkins[i]} />
-                <span>{who === i ? '使用中' : ch.name}</span>
+                <span>{characterState(p, i)}</span>
               </button>
             ))}
           </nav>
@@ -271,6 +282,7 @@ function End({ session: s, reward, back }: { session: Session; reward: number; b
           />
         </div>
       </div>
+      {win && s.boxReward > 0 && <strong>修勾魔盒 +{s.boxReward}</strong>}
       {!win && <h3>安慰奖</h3>}
       <div className="prize">
         <Icon name="coin" />
@@ -341,7 +353,23 @@ function App() {
   }
   const start = () => {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0]
-    setSession(new Session(uid(), seed, archive.config.game, archive.profile.inventory))
+    const { stats, inventory } = archive.profile
+    setSession(
+      new Session(
+        uid(),
+        seed,
+        classicMap(archive.config.game, stats.wins, archive.firstDay),
+        inventory,
+        stats.games,
+        (sku) => archive.commit({ type: 'consume', id: uid(), sku }),
+        (step) => {
+          if (step > archive.profile.taskProgress) {
+            archive.commit({ type: 'task', id: uid(), step })
+            tell('猛鬼币 +5')
+          }
+        },
+      ),
+    )
     go('battle')
   }
   const agree = () => {
@@ -388,9 +416,11 @@ function App() {
   const finish = () => {
     if (!s?.game.result) return
     const win = s.game.result === 'win'
+    s.boxReward = -archive.profile.inventory.dice
     setReward(
       archive.commit({ type: 'match', matchId: s.id, win, durationSec: Math.floor(s.game.elapsedMs / 1000) }),
     )
+    s.boxReward += archive.profile.inventory.dice
     go('end')
   }
   return (

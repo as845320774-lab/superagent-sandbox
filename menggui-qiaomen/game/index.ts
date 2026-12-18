@@ -4,10 +4,11 @@ import { execute, moveIn, newPlayer, produce } from './economy'
 import { combat, newGhost, random } from './combat'
 import type { Game, GameConfig, Player } from './types'
 
+export * from './classic'
 export * from './types'
 export * from './layout'
 export { gameConfig }
-export { act, quote } from './economy'
+export { act, quote, repairScale } from './economy'
 export { xpNeeded, doorPos } from './combat'
 
 export function createGame(seed = 1, config: GameConfig = gameConfig): Game {
@@ -21,6 +22,7 @@ export function createGame(seed = 1, config: GameConfig = gameConfig): Game {
     result: null,
     reason: null,
     players: c.floor.players.map(() => newPlayer(c)),
+    furniture: {},
     walkers: layout(c.floor).starts.map((pos) => ({ pos, path: [], target: '', since: 0 })),
     ghost: newGhost(c),
   }
@@ -45,25 +47,50 @@ function autoChoose(g: Game, p: Player) {
 function walkBot(g: Game, i: number) {
   const w = g.walkers[i]
   const map = layout(g.config.floor)
-  if (!w.target || g.players.some((p) => p.room === w.target)) {
-    const free = map.rooms.filter(
-      (r) => !g.players.some((p) => p.room === r.id) && !g.walkers.some((b) => b.target === r.id),
-    )
+  const locked = (id: string) => g.players.some((p) => p.room === id)
+  const blocked = (id: string) => {
+    while (id) {
+      if (locked(id)) return true
+      id = map.rooms.find((r) => r.id === id)?.parent ?? ''
+    }
+    return false
+  }
+  if (!w.target || blocked(w.target)) {
+    const free = map.rooms.filter((r) => !blocked(r.id))
     const room = free[Math.floor(random(g) * free.length)]
     if (!room) return
-    const old = map.rooms.find((r) => r.id === w.target)
-    const leaving = old && map.owner[Math.floor(w.pos.y)][Math.floor(w.pos.x)] === old.id
-    const exit = leaving ? route(map, w.pos, old.outside, old.id) : [w.pos]
+    let inside = map.owner[Math.floor(w.pos.y)][Math.floor(w.pos.x)]
+    while (inside && blocked(inside)) {
+      const old = map.rooms.find((r) => r.id === inside)!
+      w.pos = old.outside
+      inside = old.parent
+    }
     w.since = w.target ? g.elapsedMs : 0
     w.target = room.id
-    w.path = [...exit.slice(0, -1), ...route(map, exit.at(-1)!, room.bed, room.id)]
+    w.path = route(map, w.pos, room.bed, room.id)
   }
   const arrival = Math.min(
     g.config.prepareMs,
     Math.max(g.config.ai.chooseMs[i - 1], w.since + (pathLength(w.path) * 1000) / g.config.ai.walkSpeed),
   )
   const progress = (g.elapsedMs - w.since) / Math.max(1, arrival - w.since)
-  w.pos = pointOnPath(w.path, progress * pathLength(w.path))
+  const next = pointOnPath(w.path, progress * pathLength(w.path))
+  // 同向经过狭窄门洞时后到者让行，重合的出生点允许离开。
+  if (
+    g.elapsedMs < arrival &&
+    g.walkers.some(
+      (other, j) =>
+        j > 0 &&
+        j < i &&
+        !g.players[j].room &&
+        Math.hypot(other.pos.x - next.x, other.pos.y - next.y) < 0.44 &&
+        Math.hypot(other.pos.x - w.pos.x, other.pos.y - w.pos.y) >= 0.44,
+    )
+  ) {
+    w.since += g.config.tickMs
+    return
+  }
+  w.pos = next
   if (g.elapsedMs >= arrival) moveIn(g, g.players[i], w.target)
 }
 
@@ -71,7 +98,14 @@ function walkBot(g: Game, i: number) {
 function bot(g: Game, p: Player) {
   const ai = g.config.ai
   const upgrade = (slot: number) => !execute(g, p, { action: 'upgrade', slot })
-  const tower = p.slots[ai.towerSlot]
+  const available = (kind: 'at' | 'game', preferred: number) => {
+    const existing = p.slots.findIndex((b) => b?.kind === kind)
+    if (existing >= 0) return existing
+    return p.slots[preferred] === null ? preferred : p.slots.indexOf(null)
+  }
+  const towerSlot = available('at', ai.towerSlot),
+    gameSlot = available('game', ai.gameSlot)
+  const tower = p.slots[towerSlot]
   const bed = p.slots[0]!
   if (bed.level < 2) {
     upgrade(0)
@@ -88,13 +122,13 @@ function bot(g: Game, p: Player) {
     return
   }
   if (!tower) {
-    execute(g, p, { action: 'build', slot: ai.towerSlot, kind: 'at' })
+    execute(g, p, { action: 'build', slot: towerSlot, kind: 'at' })
     return
   }
   if (bed.level < ai.maxBed && upgrade(0)) return
-  if (tower.level < ai.maxTower && upgrade(ai.towerSlot)) return
+  if (tower.level < ai.maxTower && upgrade(towerSlot)) return
   if (p.door.level < ai.maxDoor && upgrade(-1)) return
-  if (!p.slots[ai.gameSlot]) execute(g, p, { action: 'build', slot: ai.gameSlot, kind: 'game' })
+  if (gameSlot > 0 && !p.slots[gameSlot]) execute(g, p, { action: 'build', slot: gameSlot, kind: 'game' })
 }
 
 function step(g: Game) {

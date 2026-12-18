@@ -1,3 +1,4 @@
+import { extraLevels } from './classic'
 import data from './numbers.json'
 import type { Kind, Level } from './types'
 import floor from './floor.json'
@@ -6,13 +7,17 @@ import { layout } from './layout'
 // 数值来自 scripts/extract-game.mjs 对 full_numbers.json 的投影。
 // 以下为 PRD 章节补充的规则与 U 项选择，详见 docs/engine.md。
 export const gameConfig = {
-  buildings: data.buildings as Record<Kind, Level[]>,
+  buildings: { ...data.buildings, ...extraLevels() } as Record<Kind, Level[]>,
   ghostLevels: data.levels,
-  devices: data.devices,
+  devices: {
+    healPct: data.devices.healPct,
+    slowPct: data.devices.slowPct,
+    reflectPct: data.devices.reflectPct,
+  },
   ...data.combat,
   tickMs: 100,
   prepareMs: 30_000, // FR-IN-02
-  dawnMs: 300_000, // U-CORE-02，含选房的总局长
+  dawnMs: 600_000, // U9-01，含选房的总局长
   initialGold: 0,
   initialPower: 0,
   autoAssignOnTimeout: false,
@@ -23,9 +28,14 @@ export const gameConfig = {
   columns: 4,
   rows: 4,
   roomSpacing: 2,
-  crossRoom: false,
-  repairMs: 3000, // FR-IN-19，U：每次恢复 1/5
-  repairFraction: 0.2,
+  crossRoom: true,
+  rangeScale: 2,
+  attackStep: 0.05,
+  ragePeriod: 20000,
+  rageDuration: 8000,
+  repairMs: 5000, // quq / iyv / ioz / rrn，五轮，每轮四次
+  repairCooldownMs: 20000, // SkillUI.jdf
+  repairFraction: 0.5,
   indexedStats: true, // R9-13
   expRate: 0, // 经典第 1 格
   fillHpOnLevelUp: false,

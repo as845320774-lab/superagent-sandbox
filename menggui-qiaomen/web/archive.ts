@@ -1,10 +1,20 @@
-import { applyCommand, metaConfig, newProfile, parseCommand, validId, type Command, type Profile } from '../shared'
+import {
+  applyCommand,
+  migrate,
+  metaConfig,
+  newProfile,
+  parseCommand,
+  validId,
+  type Command,
+  type Profile,
+} from '../shared'
 import { gameConfig, type GameConfig } from '../game'
 
 const key = 'menggui-qiaomen.archive.v1'
 interface Save {
   device: string
   profile: Profile
+  firstDay?: string
   pending: Command[]
 }
 type Network = typeof fetch
@@ -14,7 +24,9 @@ type Snapshot = typeof metaConfig & { game: GameConfig }
 type WriteResult = { profile: Profile; repeated?: boolean }
 
 export function uid() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join('')
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (n) => n.toString(16).padStart(2, '0')).join(
+    '',
+  )
 }
 
 class Rejected extends Error {}
@@ -45,7 +57,7 @@ function restore(store: Store): Save {
   const saved = JSON.parse(raw)
   if (!validId(saved?.device)) throw new Error()
   if (!validProfile(saved.profile) || !Array.isArray(saved.pending)) return { ...fresh, device: saved.device }
-  return { ...saved, pending: saved.pending.map(parseCommand) }
+  return { ...saved, profile: migrate(saved.profile), pending: saved.pending.map(parseCommand) }
 }
 
 function pathFor(c: Command) {
@@ -83,7 +95,11 @@ export class Archive {
       this.data = { device: uid(), profile: newProfile(), pending: [] }
       this.message = '存档无法读取，已启用新档案'
     }
+    this.data.firstDay ??= new Date().toDateString()
     this.save()
+  }
+  get firstDay() {
+    return this.data.firstDay === new Date().toDateString()
   }
   get profile() {
     return this.data.profile

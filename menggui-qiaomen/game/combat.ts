@@ -30,8 +30,8 @@ function routeOf(g: Game, phase: 'approach' | 'retreat'): Point[] {
   const target = h.target != null ? g.players[h.target] : null
   if (!target?.room) return [{ x: h.x, y: h.y }]
   const map = layout(g.config.floor)
-  const dest = phase === 'approach' ? doorPos(g.config,target) : map.spawns[h.home]
-  return route(map,{x:h.x,y:h.y},dest)
+  const dest = phase === 'approach' ? doorPos(g.config, target) : map.spawns[h.home]
+  return route(map, { x: h.x, y: h.y }, dest)
 }
 
 export function newGhost(c: GameConfig): Ghost {
@@ -51,6 +51,12 @@ export function newGhost(c: GameConfig): Ghost {
     lastHitMs: -1,
     lastHealMs: -1,
     nextThinkMs: 0,
+    attackScale: 1,
+    rageUntil: 0,
+    rageReady: c.prepareMs + c.ragePeriod,
+    beforeRage: 1,
+    frozenUntil: 0,
+    slowUntil: 0,
     slowDelayMs: 0,
     home: 0,
     path: [],
@@ -73,8 +79,11 @@ function gain(g: Game, amount: number) {
   if (h.xp < need) return
   h.xp = 0
   h.level++
+  h.attackScale = 1
   const row = c.ghostLevels[h.level - 1]
+  const previous = h.maxHp
   h.maxHp = c.indexedStats ? row.hp : row.tableHp
+  h.hp += h.maxHp - previous
   if (c.fillHpOnLevelUp) h.hp = h.maxHp
 }
 
@@ -84,6 +93,14 @@ function startTravel(g: Game, phase: 'retreat' | 'approach') {
     const targets = g.players.map((p, i) => (p.alive && p.room ? i : -1)).filter((i) => i >= 0)
     if (!targets.length) return
     h.target = targets[Math.floor(random(g) * targets.length)]
+    // 套间的外门若有人防守，先攻击路径上最外侧的锁门。
+    const rooms = layout(g.config.floor).rooms
+    let outer = rooms.find((r) => r.id === g.players[h.target!].room)?.parent
+    while (outer) {
+      const occupant = g.players.findIndex((p) => p.alive && p.room === outer)
+      if (occupant >= 0) h.target = occupant
+      outer = rooms.find((r) => r.id === outer)?.parent
+    }
   }
   h.slowDelayMs = 0
   h.barbAtMs = -1
@@ -95,7 +112,12 @@ function startTravel(g: Game, phase: 'retreat' | 'approach') {
   }
   h.phase = phase
   h.phaseStartMs = g.elapsedMs
-  const path = h.path = routeOf(g, phase)
+  const path = (h.path = routeOf(g, phase))
+  if (phase === 'retreat' && h.target !== null) {
+    const p = g.players[h.target]
+    if (has(p, 'entrapment')) h.frozenUntil = Math.max(h.frozenUntil, g.elapsedMs + 2000)
+    if (has(p, 'trap')) h.slowUntil = g.elapsedMs + 8000
+  }
   h.x = path[0].x
   h.y = path[0].y
   const steps = Math.ceil((pathLength(path) * 1000) / g.config.speed / g.config.tickMs)
@@ -110,6 +132,7 @@ function thinkMs(g: Game) {
 // 沿走廊折线匀速前进；到达门前才开始挠门，撤退时原路返回出生点。
 function move(g: Game) {
   const h = g.ghost
+  if (g.elapsedMs <= h.slowUntil) h.phaseStartMs += g.config.tickMs / 2
   const path = h.path
   const t = Math.min(1, Math.max(0, (g.elapsedMs - h.phaseStartMs) / Math.max(1, h.travelMs)))
   const at = pointOnPath(path, t * pathLength(path))
@@ -123,12 +146,22 @@ function move(g: Game) {
     h.lastHealMs = g.elapsedMs
   } else {
     h.phase = 'attack'
+    if (h.target !== null) g.players[h.target].shieldUsed = false // zpx
     h.nextThinkMs = g.elapsedMs + thinkMs(g)
   }
 }
 
 function advanceGhost(g: Game) {
   const { ghost: h, config: c, elapsedMs: now } = g
+  if (h.rageUntil && now >= h.rageUntil) {
+    h.attackScale = h.beforeRage
+    h.rageUntil = 0
+  }
+  if (now <= h.frozenUntil) {
+    h.phaseStartMs += c.tickMs
+    if (h.phase === 'attack') h.slowDelayMs += c.tickMs
+    return
+  }
   if (h.phase === 'waiting') return startTravel(g, 'approach')
   if (h.phase === 'heal') {
     if (now - h.lastHealMs >= 1000) {
@@ -146,12 +179,41 @@ function advanceGhost(g: Game) {
   // 100 ms 步长下 1250 ms 间隔会交替落在第 13、12 拍，避免累计误差。
   const ice = target.slots.some((b) => b?.kind === 'ice')
   if (ice) h.slowDelayMs += (c.tickMs * c.devices.slowPct) / 100
-  const due = Math.max(h.lastAttackMs, h.phaseStartMs) + c.attackMs + h.slowDelayMs
+  const due =
+    Math.max(h.lastAttackMs, h.phaseStartMs) + Math.round(c.attackMs * h.attackScale) + h.slowDelayMs
   if (now >= due) {
     h.slowDelayMs = due - now
     h.lastAttackMs = now
     const row = c.ghostLevels[h.level - 1]
-    target.doorHp = Math.max(0, target.doorHp - (c.indexedStats ? row.attack : row.tableAttack))
+    const hit = c.indexedStats ? row.attack : row.tableAttack
+    const stone = target.slots.findIndex((b) => b?.kind === 'boulder')
+    if (stone >= 0) {
+      const b = target.slots[stone]!
+      b.shieldHp = (b.shieldHp ?? 0) - hit
+      if (b.shieldHp <= 0) target.slots[stone] = null
+    } else if (now >= target.shieldUntil) target.doorHp = Math.max(0, target.doorHp - hit)
+    // rs.yuf / fkh / odk: 挠门加快攻击，越过半秒下限后重置。
+    h.attackScale =
+      h.attackScale > 0.5
+        ? Math.round((h.attackScale - c.attackStep) * 100) / 100
+        : h.rageUntil
+          ? h.beforeRage
+          : 1
+    gain(g, c.xpPerHit)
+    if (now >= h.rageReady) {
+      h.rageReady = now + c.ragePeriod
+      h.rageUntil = now + c.rageDuration
+      h.beforeRage = h.attackScale
+      h.attackScale = Math.max(0.2, h.attackScale - 0.3)
+      if (has(target, 'spell') && random(g) < 0.3) h.frozenUntil = now + 3000
+    }
+    const ratio = target.doorHp / c.buildings.door[target.door.level - 1].hp
+    if (ratio > 0 && ratio <= 0.3 && has(target, 'energyhood') && !target.shieldUsed) {
+      target.shieldUntil = now + 3000
+      target.shieldUsed = true
+    }
+    if (ratio > 0 && ratio <= 0.3 && consume(target, 'garlic')) return startTravel(g, 'retreat')
+    if (ratio > 0 && ratio < 0.5 && consume(target, 'fishingnet')) h.frozenUntil = now + 2000
   }
   // AC-IN-20：首次挠中装有倒刺的门后，按独立的整秒结算，不能随攻击频率增减。
   const barb = target.slots.find((b) => b?.kind === 'barb')
@@ -159,8 +221,7 @@ function advanceGhost(g: Game) {
   if (barb && h.lastAttackMs === now && h.barbAtMs < 0) h.barbAtMs = now + 1000
   if (h.barbAtMs >= 0 && now >= h.barbAtMs) {
     h.barbAtMs += 1000
-    const factor = ice ? 1 + c.devices.iceBonusPct / 100 : 1
-    h.hp = Math.max(0, h.hp - (h.maxHp * c.devices.reflectPct * factor) / 100)
+    h.hp = Math.max(0, h.hp - (h.maxHp * c.devices.reflectPct) / 100)
     h.lastHitMs = now
   }
   if (target.doorHp === 0 || h.hp <= h.maxHp * c.fleeRatio) return
@@ -172,42 +233,70 @@ function advanceGhost(g: Game) {
   }
 }
 
+function has(p: Player, kind: string) {
+  return p.slots.some((b) => b?.kind === kind)
+}
+function consume(p: Player, kind: string) {
+  const slot = p.slots.findIndex((b) => b?.kind === kind)
+  if (slot < 0) return false
+  p.slots[slot] = null
+  return true
+}
 // 同一拍的全部炮台先齐射，再统一判死亡、升级和逃跑，避免建筑遍历顺序决定结果。
 function volley(g: Game) {
   const { ghost: h, config: c, elapsedMs: now } = g
-  if (h.phase !== 'approach' && h.phase !== 'attack') return
+  if (h.phase !== 'approach' && h.phase !== 'attack' && h.phase !== 'retreat') return
   let shots = 0,
     damage = 0
   for (const p of g.players) {
     if (!p.alive || !p.room || (!c.crossRoom && p !== g.players[h.target!])) continue
     const earn = p.slots.some((b) => b?.kind === 'smoney')
+    const watch = p.slots.find((b) => b?.kind === 'watchtower')
+    const boost = (watch ? 1 + watch.level * 0.2 : 1) * (has(p, 'longrange') ? 1.3 : 1)
+    const particle = has(p, 'particlea'),
+      coil = has(p, 'solenoid')
     for (const [i, b] of p.slots.entries()) {
-      if (b?.kind !== 'at' || now - b.cycleStartMs < c.shotMs || now - b.lastShotMs < c.shotMs) continue
-      const level = c.buildings.at[b.level - 1]
+      if (!b) continue
+      const level = c.buildings[b.kind][b.level - 1]
+      if (!level.attack) continue
       const tower = slotPos(c, p.room, i)
       const dx = tower.x - h.x
       const dy = tower.y - h.y
-      if (dx * dx + dy * dy > level.range ** 2) continue
+      const distance = dx * dx + dy * dy,
+        rangeSq = (level.range * c.rangeScale * boost) ** 2
+      if (distance > rangeSq) continue
+      const rate = 1000 / c.shotMs + (particle ? 1 : 0) + (coil ? 2 * (1 - distance / rangeSq) : 0)
+      const interval = 1000 / rate
+      const elapsed = now - Math.max(b.cycleStartMs, b.lastShotMs) + (b.shotCarry ?? 0)
+      if (elapsed + 1e-8 < interval) continue
+      b.shotCarry = elapsed - interval < c.tickMs ? Math.max(0, elapsed - interval) : 0
       b.lastShotMs = now
       shots++
-      damage += level.attack
-      // FR-IN-21：取款机按同房每座命中的炮台分别取整，不按齐射总伤害封顶。
-      if (earn) p.gold += Math.min(c.devices.moneyCap, Math.round(level.attack * c.devices.moneyFactor))
+      const attack = ['hornedFrog', 'poisonFrog'].includes(b.kind)
+        ? Math.max(1, Math.round(level.attack * h.maxHp))
+        : level.attack
+      damage += attack * (b.kind === 'doubleAt' ? 2 : 1)
+      // xh.zcm / mha 按炮级与床产量累计，每秒转入钱包。
+      if (earn)
+        p.pendingGold += Math.ceil((c.buildings.bed[p.slots[0]!.level - 1].goldPerSec * b.level) / 200)
     }
   }
   if (shots) {
     h.lastHitMs = now
     h.hp = Math.max(0, h.hp - damage)
-    if (h.hp > 0) {
-      for (let i = 0; i < shots; i++) gain(g, c.xpPerHit)
-    }
   }
 }
 
 export function combat(g: Game) {
   const { ghost: h, config: c } = g
-  advanceGhost(g)
   volley(g)
+  if (h.hp > 0 && h.target !== null && h.phase !== 'retreat') {
+    const p = g.players[h.target]
+    if (h.hp < h.maxHp * 0.5 && consume(p, 'icehockey')) h.frozenUntil = g.elapsedMs + 3000
+    if (h.hp < h.maxHp * 0.3 && has(p, 'guillotine') && h.phase === 'attack')
+      h.hp = Math.max(0, h.hp - h.maxHp * 0.1)
+  }
+  if (h.hp > 0) advanceGhost(g)
   if (h.hp <= 0) {
     h.phase = 'dead'
     g.result = 'win'
