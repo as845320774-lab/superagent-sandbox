@@ -156,6 +156,8 @@
   border-width: 1px;
 }
 .mapGate.selected {
+  /* 全局 .selected 会改成 relative，房门是绝对定位在门格上的，选中时也必须保持 absolute，否则会掉进房间流里被底部菜单盖住。 */
+  position: absolute;
   outline: 2px solid #6ffff0;
   outline-offset: 1px;
 }
@@ -524,11 +526,13 @@
   height: 100%;
 }
 .walker .bob.walk {
-  animation: walkBob 0.24s infinite alternate ease-in-out;
+  /* 脚底固定，只做原地轻微压缩，避免整个人上下浮动看起来发飘。 */
+  transform-origin: 50% 100%;
+  animation: walkStep 0.22s infinite alternate ease-in-out;
 }
-@keyframes walkBob {
+@keyframes walkStep {
   to {
-    transform: translateY(-3px) rotate(-1.5deg);
+    transform: scaleY(0.955) scaleX(1.025);
   }
 }
 .bot {

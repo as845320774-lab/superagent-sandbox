@@ -68,6 +68,14 @@ function clampCam(cam: Cam, el: HTMLElement | null, map: MapGeo) {
   cam.x = clamp(cam.x, 0, Math.max(0, map.width * TILE - w))
   cam.y = clamp(cam.y, 0, Math.max(0, map.height * TILE - h))
 }
+// 房间视角略向门口偏一格，让门外走廊（猎梦者站位）和整间房同时留在画面里。
+function roomView(room: RoomGeo) {
+  const c = centerOf(room)
+  const dx = room.outside.x - c.x,
+    dy = room.outside.y - c.y
+  const len = Math.hypot(dx, dy)
+  return len ? { x: c.x + dx / len, y: c.y + dy / len } : c
+}
 function centerCam(cam: Cam, el: HTMLElement | null, map: MapGeo, wx: number, wy: number) {
   const w = el?.clientWidth ?? 0,
     h = el?.clientHeight ?? 0
@@ -1136,7 +1144,7 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
         }
       }
       if (cam.current.follow && s.stage !== 'prepare') {
-        const c = s.me.room ? centerOf(map.rooms.find((r) => r.id === s.me.room)!) : s.avatar
+        const c = s.me.room ? roomView(map.rooms.find((r) => r.id === s.me.room)!) : s.avatar
         if (s.me.room) centerCam(cam.current, viewRef.current, map, c.x, c.y)
         else {
           cam.current.x = c.x * TILE
@@ -1206,7 +1214,7 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
     const map = getMap(s.game.config.floor)
     const rect = map.rooms.find((r) => r.id === p.room)
     if (rect) {
-      const c = centerOf(rect)
+      const c = roomView(rect)
       centerCam(cam.current, viewRef.current, map, c.x, c.y)
     }
     s.site = null

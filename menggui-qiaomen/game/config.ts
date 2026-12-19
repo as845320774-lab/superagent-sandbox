@@ -29,6 +29,7 @@ export const gameConfig = {
   rows: 4,
   roomSpacing: 2,
   crossRoom: true,
+  // R9-03：原版内部按 2×面板射程（格）判定，面板仍显示表列 r；可跨墙、跨房。
   rangeScale: 2,
   attackStep: 0.05,
   ragePeriod: 20000,
