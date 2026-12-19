@@ -369,7 +369,7 @@ try {
   await snap('claim')
   await p.locator('.skinLinks button').nth(1).click()
   assert.equal((await saved()).profile.selectedCharacter, 1)
-  await start(4952)
+  await start(8112)
   await lockIn()
   await step(1000)
   await click('床')

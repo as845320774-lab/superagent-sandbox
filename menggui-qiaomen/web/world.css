@@ -156,6 +156,8 @@
   border-width: 1px;
 }
 .mapGate.selected {
+  /* 全局 .selected 会改成 relative，房门是绝对定位在门格上的，选中时也必须保持 absolute，否则会掉进房间流里被底部菜单盖住。 */
+  position: absolute;
   outline: 2px solid #6ffff0;
   outline-offset: 1px;
 }
@@ -507,9 +509,31 @@
   z-index: 4;
   width: 40px;
   height: 54px;
-  transform: translate(-50%, -65%);
+  /* 锚点对齐脚底：碰撞点就是角色站立的位置，避免身形整体向下偏移半个格子。 */
+  transform: translate(-50%, -98%);
   pointer-events: none;
   filter: drop-shadow(0 3px 2px #0009);
+}
+.walker .figure,
+.walker .bob {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.walker svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.walker .bob.walk {
+  /* 脚底固定，只做原地轻微压缩，避免整个人上下浮动看起来发飘。 */
+  transform-origin: 50% 100%;
+  animation: walkStep 0.22s infinite alternate ease-in-out;
+}
+@keyframes walkStep {
+  to {
+    transform: scaleY(0.955) scaleX(1.025);
+  }
 }
 .bot {
   transition:
@@ -652,4 +676,50 @@
   height: 7px;
   background: #112535;
   box-shadow: 2px -2px #112535;
+}
+
+/* 金币产出：从产金格飞向顶部金币栏的硬币，不遮挡床和角色。 */
+.coinLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  overflow: hidden;
+}
+.flyCoin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  filter: drop-shadow(0 2px 2px #000a);
+  animation: coinFly 0.68s cubic-bezier(0.25, 0.4, 0.45, 1) both;
+  animation-delay: var(--delay, 0ms);
+}
+.flyCoin svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@keyframes coinFly {
+  0% {
+    transform: translate(var(--p0x), var(--p0y)) scale(0.3) rotate(-20deg);
+    opacity: 0;
+  }
+  14% {
+    opacity: 1;
+    transform: translate(var(--p1x), var(--p1y)) scale(1.05) rotate(8deg);
+  }
+  55% {
+    transform: translate(var(--p2x), var(--p2y)) scale(0.95) rotate(25deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--p3x), var(--p3y)) scale(0.55) rotate(45deg);
+    opacity: 0;
+  }
+}
+.frozen .coinLayer * {
+  animation-play-state: paused !important;
 }

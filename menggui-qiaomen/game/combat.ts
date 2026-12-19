@@ -30,7 +30,9 @@ function routeOf(g: Game, phase: 'approach' | 'retreat'): Point[] {
   const target = h.target != null ? g.players[h.target] : null
   if (!target?.room) return [{ x: h.x, y: h.y }]
   const map = layout(g.config.floor)
-  const dest = phase === 'approach' ? doorPos(g.config, target) : map.spawns[h.home]
+  // 到门前挠门：站在门外一格（套间则站到内门外的外间），不踩在门格上挡住门。
+  const room = map.rooms.find((r) => r.id === target.room)
+  const dest = phase === 'approach' ? (room ? room.outside : doorPos(g.config, target)) : map.spawns[h.home]
   return route(map, { x: h.x, y: h.y }, dest)
 }
 
