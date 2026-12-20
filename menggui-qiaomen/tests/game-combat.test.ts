@@ -61,8 +61,10 @@ test('同种子可重放，队友独占选房、逐秒经营；猎梦者随机�
   assert.equal(victim.doorHp, 50)
   tick(g, h.travelMs / g.config.tickMs)
   assert.equal(h.phase, 'attack')
+  const room = layout(g.config.floor).rooms.find((r) => r.id === victim.room)!
   const door = doorPos(g.config, victim)
-  assert.deepEqual([h.x, h.y], [door.x, door.y])
+  assert.deepEqual([h.x, h.y], [room.outside.x, room.outside.y])
+  assert.notDeepEqual([h.x, h.y], [door.x, door.y])
   tick(g, 9)
   assert.equal(victim.doorHp, 50)
   tick(g)
@@ -102,8 +104,8 @@ test('炮台每 500ms 造成 4 伤害，挠门涨 1 经验，猎梦者基础每 
   assert.deepEqual(read(), [284, 2, 46])
 })
 
-test('面板射程乘二，8 格之外不命中，升级为 9 格即可命中', () => {
-  // 相距 √68 格。
+test('射程为面板两倍：8 格之外不命中，升到 9 格即可命中', () => {
+  // 距门口炮台 √68 ≈ 8.25 格。
   const g = siege('10_11')
   gun(g, 5)
   g.ghost.x += 1

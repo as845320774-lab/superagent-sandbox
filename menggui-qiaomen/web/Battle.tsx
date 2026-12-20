@@ -68,6 +68,14 @@ function clampCam(cam: Cam, el: HTMLElement | null, map: MapGeo) {
   cam.x = clamp(cam.x, 0, Math.max(0, map.width * TILE - w))
   cam.y = clamp(cam.y, 0, Math.max(0, map.height * TILE - h))
 }
+// 房间视角略向门口偏一格，让门外走廊（猎梦者站位）和整间房同时留在画面里。
+function roomView(room: RoomGeo) {
+  const c = centerOf(room)
+  const dx = room.outside.x - c.x,
+    dy = room.outside.y - c.y
+  const len = Math.hypot(dx, dy)
+  return len ? { x: c.x + dx / len, y: c.y + dy / len } : c
+}
 function centerCam(cam: Cam, el: HTMLElement | null, map: MapGeo, wx: number, wy: number) {
   const w = el?.clientWidth ?? 0,
     h = el?.clientHeight ?? 0
@@ -141,12 +149,25 @@ function Hud({
   draw,
   cam,
   look,
-}: Controls & { profile: Profile; cam: Cam; look: (index: number) => void }) {
+  goldRef,
+}: Controls & {
+  profile: Profile
+  cam: Cam
+  look: (index: number) => void
+  goldRef: RefObject<HTMLBRElement | null>
+}) {
   const { game: g, me } = s,
     { ghost: h } = g
   const time = getTime(g)
   const need = xpNeeded(g)
   const max = g.config.buildings.door[me.door.level - 1].hp
+  const goldPop = me.slots.some(
+    (b) =>
+      b &&
+      b.lastYieldMs >= 0 &&
+      g.elapsedMs - b.lastYieldMs < 260 &&
+      (g.config.buildings[b.kind]?.[b.level - 1]?.goldPerSec ?? 0) > 0,
+  )
   return (
     <header className="hud">
       <div className="wallet">
@@ -160,7 +181,7 @@ function Hud({
         >
           <Icon name="back" />
         </button>
-        <b>
+        <b ref={goldRef} className={goldPop ? 'gainPop' : undefined}>
           {me.room ? <Icon name="gold" /> : <span className="goldG">G</span>}
           <span className="sr">金币</span>
           <span data-value="gold">{me.gold}</span>
@@ -352,8 +373,16 @@ function BattleRoom({ s, profile, draw, room }: Controls & { profile: Profile; r
               ? { kind: 'bed' as Kind, level: 1, cycleStartMs: 0, lastShotMs: -1, lastYieldMs: -1 }
               : null
           const recent = b && b.lastShotMs >= 0 && g.elapsedMs - b.lastShotMs < 300
-          const output = b && b.lastYieldMs > 0 && g.elapsedMs - b.lastYieldMs < 400
           const level = b && g.config.buildings[b.kind][b.level - 1]
+          // 金币产出由飞向顶部金币栏的硬币表现；浮字只保留给游戏机等产电建筑，且只在自己的房间显示。
+          const output =
+            mine &&
+            b &&
+            level &&
+            !level.goldPerSec &&
+            level.powerPerSec > 0 &&
+            b.lastYieldMs > 0 &&
+            g.elapsedMs - b.lastYieldMs < 400
           return (
             <button
               key={i}
@@ -397,7 +426,7 @@ function BattleRoom({ s, profile, draw, room }: Controls & { profile: Profile; r
                   )}
                   {output && level && (
                     <i className={'gain ' + b.kind} key={b.lastYieldMs}>
-                      +{level.goldPerSec || level.powerPerSec * (b.level === 1 ? 2 : 1)}
+                      +{level.powerPerSec * (b.kind === 'game' && b.level === 1 ? 2 : 1)}
                     </i>
                   )}
                 </>
@@ -468,6 +497,43 @@ function GhostSprite({ g, tile }: { g: Game; tile: number }) {
   )
 }
 
+// 用二次贝塞尔弧线把硬币从产金格带到金币栏；起点、中途与终点在 JS 里算好，CSS 只负责补间。
+function coinPath(tile: DOMRect, battle: DOMRect, gold: DOMRect, count: number): CSSProperties[] {
+  const sx0 = tile.left + tile.width / 2 - battle.left
+  const sy0 = tile.top + tile.height * 0.42 - battle.top
+  const ex0 = gold.left + gold.width / 2 - battle.left
+  const ey0 = gold.top + gold.height / 2 - battle.top
+  return Array.from({ length: count }, (_, i) => {
+    const sx = sx0 + (i - (count - 1) / 2) * 9
+    const sy = sy0 + (i % 2) * 5
+    const ex = ex0 + (i - (count - 1) / 2) * 4
+    const ey = ey0
+    const cx = (sx + ex) / 2 - 6 - i * 5
+    const cy = Math.min(sy, ey) - 34 - i * 7
+    const at = (t: number) => {
+      const u = 1 - t
+      return {
+        x: u * u * sx + 2 * u * t * cx + t * t * ex,
+        y: u * u * sy + 2 * u * t * cy + t * t * ey,
+      }
+    }
+    const p1 = at(0.34),
+      p2 = at(0.7)
+    return {
+      '--p0x': sx + 'px',
+      '--p0y': sy + 'px',
+      '--p1x': p1.x + 'px',
+      '--p1y': p1.y + 'px',
+      '--p2x': p2.x + 'px',
+      '--p2y': p2.y + 'px',
+      '--p3x': ex + 'px',
+      '--p3y': ey + 'px',
+      '--delay': i * 65 + 'ms',
+      zIndex: 6 - i,
+    } as CSSProperties
+  })
+}
+
 function WorldMap({
   s,
   profile,
@@ -475,15 +541,25 @@ function WorldMap({
   tell,
   cam,
   viewRef,
+  input,
+  goldRef,
 }: Controls & {
   profile: Profile
   cam: RefObject<Cam>
   viewRef: RefObject<HTMLDivElement | null>
+  input: RefObject<Input>
+  goldRef: RefObject<HTMLBRElement | null>
 }) {
   const { game: g, me } = s
   const camera = cam.current!
   const drag = useRef<{ id: number; x: number; y: number; camX: number; camY: number } | null>(null)
   const dragged = useRef(false)
+  const flight = useRef(new Map<number, { key: number; coins: CSSProperties[] }>())
+  const facing = useRef(1)
+  const intent = !me.room ? direction(input.current) : { x: 0, y: 0 }
+  const moving = !!intent.x || !!intent.y
+  if (intent.x > 0.15) facing.current = 1
+  else if (intent.x < -0.15) facing.current = -1
   const map = getMap(g.config.floor)
   const countdown = Math.ceil((g.config.prepareMs - g.elapsedMs) / 1000)
   const width = viewRef.current?.clientWidth ?? 0
@@ -497,7 +573,7 @@ function WorldMap({
   const worldW = map.width * TILE,
     worldH = map.height * TILE
   const offX = picking ? width / 2 - camera.x * zoom : width / 2 - (camera.x + width / 2) * zoom
-  const offY = picking ? height * 0.48 - camera.y * zoom : height / 2 - (camera.y + height / 2) * zoom
+  const offY = picking ? height * 0.52 - camera.y * zoom : height / 2 - (camera.y + height / 2) * zoom
   const preview = (step: number, iceOnly = false) => {
     const targets = map.rooms.filter((r) => s.available(r.id))
     if (!targets.length) return
@@ -544,6 +620,45 @@ function WorldMap({
   const panUp = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (drag.current?.id === e.pointerId) drag.current = null
   }
+  // 床、矿场等产金建筑出金时，从该格飞出几枚硬币汇入顶部金币栏；轨迹在出金那一刻固定，不随镜头晃动。
+  const goldYields = me.room
+    ? me.slots.flatMap((b, slot) => {
+        if (!b || b.lastYieldMs <= 0 || g.elapsedMs - b.lastYieldMs >= 760) return []
+        const perSec = g.config.buildings[b.kind]?.[b.level - 1]?.goldPerSec ?? 0
+        return perSec > 0 ? [{ slot, key: b.lastYieldMs, perSec }] : []
+      })
+    : []
+  let coins: { id: string; style: CSSProperties }[] = []
+  if (goldYields.length) {
+    const fresh = goldYields.filter((y) => flight.current.get(y.slot)?.key !== y.key)
+    if (fresh.length) {
+      const view = viewRef.current?.getBoundingClientRect()
+      const battle = viewRef.current?.closest('.battle')?.getBoundingClientRect()
+      const gold = (goldRef.current?.querySelector('.icon') ?? goldRef.current)?.getBoundingClientRect()
+      const tiles = viewRef.current?.querySelectorAll<HTMLElement>('.mapRoom.mine .mapTile')
+      for (const y of fresh) {
+        const tile = tiles?.[y.slot]?.getBoundingClientRect()
+        const inView =
+          view &&
+          tile &&
+          tile.left + tile.width / 2 > view.left &&
+          tile.left + tile.width / 2 < view.right &&
+          tile.top + tile.height / 2 > view.top &&
+          tile.top + tile.height / 2 < view.bottom
+        const count = Math.min(4, Math.max(1, Math.round(y.perSec)))
+        flight.current.set(y.slot, {
+          key: y.key,
+          coins: inView && battle && tile && gold ? coinPath(tile, battle, gold, count) : [],
+        })
+      }
+    }
+    const active = new Set(goldYields.map((y) => y.slot))
+    for (const slot of [...flight.current.keys()]) if (!active.has(slot)) flight.current.delete(slot)
+    coins = goldYields.flatMap((y) =>
+      (flight.current.get(y.slot)?.coins ?? []).map((style, i) => ({ id: y.slot + ':' + y.key + ':' + i, style })),
+    )
+  } else flight.current.clear()
+
   // FR-IN-04：点击空地收起建造/升级菜单；拖动镜头不触发。
   const tapFloor = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (picking || dragged.current || !s.site) return
@@ -553,6 +668,7 @@ function WorldMap({
   }
 
   return (
+    <>
     <div
       className="worldView"
       ref={viewRef}
@@ -632,11 +748,18 @@ function WorldMap({
               style={{ left: pos.x * tile, top: pos.y * tile }}
               aria-label={i === 0 ? '我的角色' : s.titles[i].name}
             >
-              <Hero
-                who={person(i, profile.selectedCharacter)}
-                skin={i === 0 ? profile.selectedSkins[profile.selectedCharacter] : 0}
-                pose="stand"
-              />
+              <span
+                className="figure"
+                style={i === 0 && facing.current < 0 ? { transform: 'scaleX(-1)' } : undefined}
+              >
+                <span className={'bob' + (i === 0 && moving ? ' walk' : '')}>
+                  <Hero
+                    who={person(i, profile.selectedCharacter)}
+                    skin={i === 0 ? profile.selectedSkins[profile.selectedCharacter] : 0}
+                    pose="stand"
+                  />
+                </span>
+              </span>
               <small style={{ color: s.titles[i].color }}>{s.titles[i].name}</small>
               {i === 0 && camera.follow && <strong className="countdown">{countdown}</strong>}
             </div>
@@ -685,6 +808,16 @@ function WorldMap({
         </button>
       )}
     </div>
+    {coins.length > 0 && (
+      <div className="coinLayer" aria-hidden>
+        {coins.map((c) => (
+          <span key={c.id} className="flyCoin" style={c.style}>
+            <Icon name="coin" />
+          </span>
+        ))}
+      </div>
+    )}
+    </>
   )
 }
 
@@ -992,6 +1125,7 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
   const cam = useRef<Cam>({ x: 0, y: 0, follow: true, focus: 0 })
   const input = useRef<Input>({ jx: 0, jy: 0, keys: new Set(), stick: null })
   const viewRef = useRef<HTMLDivElement | null>(null)
+  const goldRef = useRef<HTMLBRElement | null>(null)
   useEffect(() => {
     let frame: number
     let last = 0
@@ -1010,7 +1144,7 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
         }
       }
       if (cam.current.follow && s.stage !== 'prepare') {
-        const c = s.me.room ? centerOf(map.rooms.find((r) => r.id === s.me.room)!) : s.avatar
+        const c = s.me.room ? roomView(map.rooms.find((r) => r.id === s.me.room)!) : s.avatar
         if (s.me.room) centerCam(cam.current, viewRef.current, map, c.x, c.y)
         else {
           cam.current.x = c.x * TILE
@@ -1080,7 +1214,7 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
     const map = getMap(s.game.config.floor)
     const rect = map.rooms.find((r) => r.id === p.room)
     if (rect) {
-      const c = centerOf(rect)
+      const c = roomView(rect)
       centerCam(cam.current, viewRef.current, map, c.x, c.y)
     }
     s.site = null
@@ -1099,8 +1233,8 @@ export function Battle({ s, profile, tell, finish, quit }: Props) {
         <Prepare {...controls} quit={quit} />
       ) : (
         <>
-          <Hud {...controls} cam={cam.current} look={look} />
-          <WorldMap {...controls} cam={cam} viewRef={viewRef} />
+          <Hud {...controls} cam={cam.current} look={look} goldRef={goldRef} />
+          <WorldMap {...controls} cam={cam} viewRef={viewRef} input={input} goldRef={goldRef} />
           <Dock {...controls} input={input} look={look} />
         </>
       )}
